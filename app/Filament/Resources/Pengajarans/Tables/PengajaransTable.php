@@ -17,7 +17,7 @@ class PengajaransTable
             ->columns([
                 TextColumn::make('kelas.nama')->label('Kelas')->searchable()->sortable(),
                 TextColumn::make('mapel.nama')->label('Mata pelajaran')->searchable()->sortable(),
-                TextColumn::make('guru.nama')->label('Guru')->searchable()->sortable(),
+                TextColumn::make('guru.nama')->label('Guru')->placeholder('Belum ditentukan')->searchable()->sortable(),
                 TextColumn::make('bobot')->label('Bobot (Tgs/UH/UTS/UAS/Prak)')
                     ->state(fn (Pengajaran $record) => implode(' / ', $record->bobot())),
             ])
