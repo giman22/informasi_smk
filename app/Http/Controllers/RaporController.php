@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\KehadiranRapor;
 use App\Models\Kelas;
 use App\Models\Siswa;
 use App\Models\User;
@@ -41,27 +40,10 @@ class RaporController extends Controller
         $siswas = (new Collection($siswas))->load('kelas.tahunAjaran', 'kelas.jurusan', 'kelas.waliKelas');
         $data = $rapor->raporBanyak($siswas->all());
 
-        // Kehadiran: isian wali kelas; bila kosong, rekap absensi pertemuan.
-        $manual = KehadiranRapor::whereIn('siswa_id', $siswas->pluck('id'))->get()->groupBy('siswa_id');
-        $absensi = [];
-        $rekapPerlu = [];
-        foreach ($siswas as $s) {
-            $ta = $s->kelas?->tahunAjaran;
-            $m = $ta ? $manual->get($s->id)?->firstWhere('tahun_ajaran_id', $ta->id) : null;
-            $absensi[$s->id] = $m ? ['S' => $m->sakit, 'I' => $m->izin, 'A' => $m->alpa] : ['S' => 0, 'I' => 0, 'A' => 0];
-            if (! $m && $ta) {
-                $rekapPerlu[$ta->id][] = $s->id;
-            }
-        }
-        foreach ($rekapPerlu as $taId => $ids) {
-            $ta = $siswas->firstWhere('id', $ids[0])->kelas->tahunAjaran;
-            [$dari, $sampai] = $ta->rentang();
-            foreach ($rekap->hitung($ids, $dari, $sampai) as $id => $j) {
-                $absensi[$id] = ['S' => $j['S'], 'I' => $j['I'], 'A' => $j['A']];
-            }
-        }
+        $absensi = $rapor->kehadiranBanyak($siswas);
+        $catatan = $rapor->catatanBanyak($siswas, $data, $absensi);
 
-        $daftar = $siswas->map(fn (Siswa $s) => ['siswa' => $s, 'rapor' => $data[$s->id], 'absensi' => $absensi[$s->id]])->all();
+        $daftar = $siswas->map(fn (Siswa $s) => ['siswa' => $s, 'rapor' => $data[$s->id], 'absensi' => $absensi[$s->id], 'catatan' => $catatan[$s->id]['teks']])->all();
 
         return Pdf::loadView('pdf.rapor', ['daftar' => $daftar, 'tanggal' => now()->translatedFormat('d F Y')])
             ->setPaper('a4')

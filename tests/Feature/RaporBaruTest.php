@@ -3,9 +3,11 @@
 namespace Tests\Feature;
 
 use App\Enums\JenisPenilaian;
+use App\Filament\Pages\CatatanWaliPage;
 use App\Filament\Pages\EkskulSiswaPage;
 use App\Filament\Pages\KehadiranRaporPage;
 use App\Filament\Pages\NilaiRaporPage;
+use App\Models\CatatanRapor;
 use App\Models\Ekskul;
 use App\Models\EkskulSiswa;
 use App\Models\KehadiranRapor;
@@ -140,12 +142,42 @@ class RaporBaruTest extends TestCase
         $this->assertSame($rapor, $leger);
     }
 
+    public function test_catatan_wali_otomatis_dan_bisa_diubah(): void
+    {
+        $ani = $this->buatSiswa('ani lestari');
+        $this->pengajaran->update(['bobot_nh' => 0, 'bobot_uts_p' => 50, 'bobot_uts_k' => 0, 'bobot_uas_p' => 50, 'bobot_uas_k' => 0, 'persen_pg' => 100]);
+        $this->nilai($ani, JenisPenilaian::Uts, 92);
+        $this->nilai($ani, JenisPenilaian::Uas, 88);
+        KehadiranRapor::create(['siswa_id' => $ani->id, 'tahun_ajaran_id' => $this->ta->id, 'sakit' => 0, 'izin' => 0, 'alpa' => 0]);
+        EkskulSiswa::create(['siswa_id' => $ani->id, 'tahun_ajaran_id' => $this->ta->id, 'nama' => 'Pramuka', 'predikat' => 'A']);
+
+        $svc = app(RaporService::class);
+        $s = $ani->fresh('kelas.tahunAjaran');
+        $auto = RaporService::catatanOtomatis($s, $svc->rapor($s), ['S' => 0, 'I' => 0, 'A' => 0]);
+        $this->assertStringStartsWith('Ananda Ani menunjukkan hasil belajar yang sangat baik', $auto);
+        $this->assertStringContainsString('Seluruh mata pelajaran telah tuntas.', $auto);
+        $this->assertStringContainsString('Pramuka', $auto);
+        $this->assertStringContainsString('Kehadiran sangat baik', $auto);
+
+        $this->actingAs($this->guruUser);
+        Livewire::test(CatatanWaliPage::class)
+            ->assertSet("isi.{$ani->id}", $auto)
+            ->set("isi.{$ani->id}", 'Ani rajin dan santun.')
+            ->call('simpan')->assertHasNoErrors();
+        $this->assertSame('Ani rajin dan santun.', CatatanRapor::where('siswa_id', $ani->id)->value('catatan'));
+        $this->get(route('rapor.pdf', $ani))->assertOk();
+
+        Livewire::test(CatatanWaliPage::class)->call('pakaiOtomatis', $ani->id)->call('simpan');
+        $this->assertNull(CatatanRapor::where('siswa_id', $ani->id)->first());
+    }
+
     public function test_menu_rapor_terbuka(): void
     {
         $this->actingAs(User::factory()->admin()->create());
         $this->get('/admin/nilai-rapor')->assertOk();
         $this->get('/admin/ekskul-siswa')->assertOk();
         $this->get('/admin/kehadiran-rapor')->assertOk();
+        $this->get('/admin/catatan-wali')->assertOk();
         $this->get('/admin/ekskuls')->assertOk();
         $this->get('/admin/ekskuls/create')->assertOk();
         $this->get('/admin/identitas-sekolah')->assertOk();

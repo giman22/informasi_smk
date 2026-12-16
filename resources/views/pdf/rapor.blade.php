@@ -31,6 +31,7 @@
 @php($f = fn ($v) => $v === null ? '-' : rtrim(rtrim(number_format((float) $v, 2, ',', ''), '0'), ','))
 @foreach ($daftar as $item)
     @php(['siswa' => $siswa, 'rapor' => $rapor, 'absensi' => $absensi] = $item)
+    @php($catatan = $item['catatan'] ?? null)
     <div class="@if (! $loop->last) pecah @endif">
         @include('pdf.partials.kop')
 
@@ -102,6 +103,11 @@
                 </td>
             </tr>
         </table>
+
+        @if ($catatan)
+            <div class="sub">Catatan Wali Kelas</div>
+            <table class="t"><tr><td style="padding: 6px 8px; line-height: 1.45;">{{ $catatan }}</td></tr></table>
+        @endif
 
         <table class="ttd jaga" style="margin-top: 14px;">
             <tr>
