@@ -6,6 +6,7 @@ use App\Enums\JenisPenilaian;
 use App\Filament\Pages\EkskulSiswaPage;
 use App\Filament\Pages\KehadiranRaporPage;
 use App\Filament\Pages\NilaiRaporPage;
+use App\Models\Ekskul;
 use App\Models\EkskulSiswa;
 use App\Models\KehadiranRapor;
 use App\Models\NilaiRapor;
@@ -97,11 +98,22 @@ class RaporBaruTest extends TestCase
         $ani = $this->buatSiswa('Ani');
         $this->actingAs($this->guruUser);   // wali kelas
 
+        Ekskul::create(['nama' => 'Pramuka']);
+        Ekskul::create(['nama' => 'Hadroh']);
         Livewire::test(EkskulSiswaPage::class)
+            ->assertSee('Hadroh')
             ->set("isi.{$ani->id}.0.nama", 'Pramuka')
+            ->set("isi.{$ani->id}.0.predikat", 'B')
+            ->assertSet("isi.{$ani->id}.0.keterangan", EkskulSiswa::keteranganOtomatis('Pramuka', 'B'))
             ->set("isi.{$ani->id}.0.predikat", 'A')
+            ->assertSet("isi.{$ani->id}.0.keterangan", EkskulSiswa::keteranganOtomatis('Pramuka', 'A'))
+            ->set("isi.{$ani->id}.1.nama", 'Hadroh')
+            ->set("isi.{$ani->id}.1.keterangan", 'Juara 1 lomba hadroh')
+            ->set("isi.{$ani->id}.1.predikat", 'A')
+            ->assertSet("isi.{$ani->id}.1.keterangan", 'Juara 1 lomba hadroh')   // tulisan sendiri tidak ditimpa
             ->call('simpan')->assertHasNoErrors();
-        $this->assertSame('Pramuka', EkskulSiswa::where('siswa_id', $ani->id)->value('nama'));
+        $this->assertSame('Pramuka', EkskulSiswa::where('siswa_id', $ani->id)->orderBy('id')->value('nama'));
+        $this->assertStringStartsWith('Sangat baik', EkskulSiswa::where('siswa_id', $ani->id)->orderBy('id')->value('keterangan'));
 
         Livewire::test(KehadiranRaporPage::class)
             ->set("hadir.{$ani->id}.sakit", 3)->set("hadir.{$ani->id}.alpa", 1)
@@ -134,9 +146,12 @@ class RaporBaruTest extends TestCase
         $this->get('/admin/nilai-rapor')->assertOk();
         $this->get('/admin/ekskul-siswa')->assertOk();
         $this->get('/admin/kehadiran-rapor')->assertOk();
+        $this->get('/admin/ekskuls')->assertOk();
+        $this->get('/admin/ekskuls/create')->assertOk();
         $this->get('/admin/identitas-sekolah')->assertOk();
         $this->actingAs($this->guruLain());
         $this->get('/admin/identitas-sekolah')->assertForbidden();
+        $this->get('/admin/ekskuls')->assertForbidden();
         $this->get('/admin/nilai-rapor')->assertOk();
         $this->get('/admin/ekskul-siswa')->assertForbidden();
     }

@@ -84,7 +84,7 @@
                         <thead><tr><th style="width: 5%">No</th><th style="width: 38%">Nama</th><th style="width: 14%">Predikat</th><th>Keterangan</th></tr></thead>
                         <tbody>
                             @forelse ($rapor['ekskul'] as $i => $e)
-                                <tr><td class="n">{{ $i + 1 }}</td><td>{{ $e->nama }}</td><td class="n">{{ $e->predikat ?? '-' }}</td><td>{{ $e->keterangan }}</td></tr>
+                                <tr><td class="n">{{ $i + 1 }}</td><td>{{ $e->nama }}</td><td class="n">{{ $e->predikat ?? '-' }}</td><td>{{ $e->keterangan_rapor }}</td></tr>
                             @empty
                                 <tr><td class="n">1</td><td>&nbsp;</td><td></td><td></td></tr>
                                 <tr><td class="n">2</td><td>&nbsp;</td><td></td><td></td></tr>
