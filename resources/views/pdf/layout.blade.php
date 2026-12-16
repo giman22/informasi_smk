@@ -9,6 +9,8 @@
         h2 { font-size: 12px; text-align: center; margin: 0 0 10px; font-weight: normal; }
         .kop { text-align: center; border-bottom: 2px solid #000; padding-bottom: 6px; margin-bottom: 10px; }
         .kop .sekolah { font-size: 15px; font-weight: bold; }
+        .kop table td { vertical-align: middle; }
+        .kop .logo { width: 60px; }
         table { width: 100%; border-collapse: collapse; }
         .smk-table th, .smk-table td { border: 1px solid #555; padding: 3px 4px; }
         .smk-table th { background: #e5e5e5; text-align: center; }
@@ -20,9 +22,22 @@
     </style>
 </head>
 <body>
+    @php($logo = public_path(config('sekolah.logo')))
     <div class="kop">
-        <div class="sekolah">{{ config('sekolah.nama') }}</div>
-        <div>{{ config('sekolah.alamat') }}</div>
+        <table>
+            <tr>
+                <td style="width: 70px;">
+                    @if (is_file($logo))
+                        <img class="logo" src="data:image/{{ pathinfo($logo, PATHINFO_EXTENSION) }};base64,{{ base64_encode(file_get_contents($logo)) }}" alt="Logo">
+                    @endif
+                </td>
+                <td style="text-align: center;">
+                    <div class="sekolah">{{ config('sekolah.nama') }}</div>
+                    <div>{{ config('sekolah.alamat') }}</div>
+                </td>
+                <td style="width: 70px;"></td>
+            </tr>
+        </table>
     </div>
     @yield('isi')
 </body>
