@@ -72,6 +72,18 @@ Berisi 1 kelas (X TKJ 1), 10 siswa, 7 mapel, absensi dan nilai acak. Semua akun 
 `admin@sekolah.test`, `budi@sekolah.test` (guru & wali kelas), `siti@sekolah.test` (guru), `siswa1@sekolah.test`, `ortu1@sekolah.test`.
 **Jangan jalankan DemoSeeder di server produksi.**
 
+## Pasang di shared hosting (Hostinger / cPanel)
+
+1. Buat website baru (PHP 8.2+) dan database MySQL di panel hosting.
+2. Hubungkan repo lewat menu **Git** sehingga kode masuk ke `public_html`. File `.htaccess` di folder utama mengarahkan semua permintaan ke folder `public/`.
+3. Buat **Cron Job** yang menjalankan skrip pemasangan sekali (ganti nilainya):
+   ```
+   APP_URL=https://sis.contoh.sch.id DB_DATABASE=u123_sis DB_USERNAME=u123_sis ADMIN_EMAIL=admin@contoh.sch.id bash /home/u123/domains/sis.contoh.sch.id/public_html/deploy/hostinger.sh
+   ```
+4. Skrip membuat `.env` lalu berhenti. Buka **File Manager**, isi `DB_PASSWORD` dan `ADMIN_PASSWORD` di `.env`.
+5. Jalankan cron itu sekali lagi: dependensi dipasang, tabel dibuat, dan akun admin dibuat. Log ada di `storage/logs/deploy.log`.
+6. Setelah selesai, cron boleh dihapus. Jalankan lagi setiap kali ada pembaruan kode.
+
 ## Alur pemakaian
 
 1. Admin mengisi **Tahun Ajaran** (tandai yang aktif), **Jurusan**, **Mata Pelajaran**, **Guru**, **Kelas** (pilih wali kelas), lalu **Siswa**.

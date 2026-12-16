@@ -1,0 +1,6 @@
+# Untuk hosting yang document root-nya folder repo (misalnya public_html di Hostinger/cPanel):
+# semua permintaan diarahkan ke folder public/, sehingga file seperti .env tidak bisa diakses dari luar.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
