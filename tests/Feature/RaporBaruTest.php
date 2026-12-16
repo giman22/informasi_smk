@@ -85,6 +85,28 @@ class RaporBaruTest extends TestCase
         Livewire::test(NilaiRaporPage::class)->set('bobot.nh', 50)->call('simpan')->assertHasErrors('bobot.nh');
     }
 
+    public function test_nilai_harian_manual_dan_kkm_dari_guru(): void
+    {
+        $ani = $this->buatSiswa('Ani');
+        $this->nilai($ani, JenisPenilaian::UlanganHarian, 60);   // dari CBT
+        $this->actingAs($this->guruUser);
+
+        Livewire::test(NilaiRaporPage::class)
+            ->assertSet('bobot.kkm', $this->mapel->kkm)
+            ->set('bobot.kkm', 80)
+            ->set("isi.{$ani->id}.nh", '85')
+            ->call('simpan')->assertHasNoErrors();
+
+        $p = $this->pengajaran->fresh('mapel');
+        $this->assertSame(80, $p->kkmBerlaku());
+        $b = app(RaporService::class)->barisPengajaran($p, [$ani->id])[$ani->id];
+        $this->assertEquals(85.0, $b['kolom']['nh']);      // manual menggantikan CBT
+        $this->assertEquals(60.0, $b['nh_cbt']);
+        $this->assertSame(80, $b['kkm']);
+
+        Livewire::test(NilaiRaporPage::class)->set('bobot.kkm', 0)->call('simpan')->assertHasErrors('bobot.kkm');
+    }
+
     public function test_guru_lain_tidak_bisa_mengisi_pengajaran_orang_lain(): void
     {
         $this->buatSiswa('Ani');

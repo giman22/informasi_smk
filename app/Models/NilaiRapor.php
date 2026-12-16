@@ -5,12 +5,12 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** Nilai rapor yang diisi guru: esai dan keterampilan UTS/UAS. */
+/** Nilai rapor yang diisi guru: nilai harian manual, esai dan keterampilan UTS/UAS. */
 class NilaiRapor extends Model
 {
-    public const KOLOM = ['uts_esai', 'uts_keterampilan', 'uas_esai', 'uas_keterampilan'];
+    public const KOLOM = ['nh', 'uts_esai', 'uts_keterampilan', 'uas_esai', 'uas_keterampilan'];
 
-    protected $fillable = ['pengajaran_id', 'siswa_id', 'uts_esai', 'uts_keterampilan', 'uas_esai', 'uas_keterampilan'];
+    protected $fillable = ['pengajaran_id', 'siswa_id', 'nh', 'uts_esai', 'uts_keterampilan', 'uas_esai', 'uas_keterampilan'];
 
     protected function casts(): array
     {
