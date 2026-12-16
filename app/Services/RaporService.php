@@ -15,7 +15,7 @@ use Illuminate\Support\Str;
 /**
  * Rapor format sekolah.
  *
- * - Nilai harian   = rata-rata nilai tugas + ulangan harian.
+ * - Nilai harian   = isian guru (Nilai Rapor) bila ada; selain itu rata-rata nilai tugas + ulangan harian.
  * - Pengetahuan    = PG (nilai CBT UTS/UAS) x persen PG + esai guru x (100 - persen PG).
  *                    Tanpa nilai PG = belum mengikuti; esai yang belum dinilai sementara diabaikan.
  * - Keterampilan   = diisi guru.
@@ -88,7 +88,7 @@ class RaporService
     {
         $pen = $this->nilaiPenilaian($pengajaran, $siswaIds);
         $manual = NilaiRapor::where('pengajaran_id', $pengajaran->id)->whereIn('siswa_id', $siswaIds)->get()->keyBy('siswa_id');
-        $kkm = (int) ($pengajaran->mapel?->kkm ?? 75);
+        $kkm = $pengajaran->kkmBerlaku();
         $persen = (int) $pengajaran->persen_pg;
         $bobot = $pengajaran->bobotRapor();
 
@@ -97,7 +97,8 @@ class RaporService
             $p = $pen[$id] ?? [];
             $m = $manual->get($id);
             $kolom = [
-                'nh' => $p['nh'] ?? null,
+                // Nilai harian manual dari guru menggantikan rata-rata UH/tugas bila diisi.
+                'nh' => $m?->nh ?? ($p['nh'] ?? null),
                 'uts_p' => self::pengetahuan($p['uts_pg'] ?? null, $m?->uts_esai, $persen),
                 'uts_k' => $m?->uts_keterampilan,
                 'uas_p' => self::pengetahuan($p['uas_pg'] ?? null, $m?->uas_esai, $persen),
@@ -142,6 +143,7 @@ class RaporService
                 'kkm' => $kkm,
                 'guru' => $pengajaran->guru?->nama,
                 'pg' => ['uts' => $p['uts_pg'] ?? null, 'uas' => $p['uas_pg'] ?? null],
+                'nh_cbt' => $p['nh'] ?? null,
                 'kolom' => $kolom,
                 'nilai_akhir' => $akhir,
                 'predikat' => PenilaianService::predikat($akhir, $kkm),

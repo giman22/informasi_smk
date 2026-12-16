@@ -161,11 +161,11 @@ class PenilaianService
                 return [
                     'mapel' => $pengajaran->mapel->nama,
                     'kelompok' => $pengajaran->mapel->kelompok,
-                    'kkm' => $pengajaran->mapel->kkm,
+                    'kkm' => $pengajaran->kkmBerlaku(),
                     'guru' => $pengajaran->guru?->nama,
                     'komponen' => $komponen,
                     'nilai_akhir' => $akhir,
-                    'predikat' => self::predikat($akhir, $pengajaran->mapel->kkm),
+                    'predikat' => self::predikat($akhir, $pengajaran->kkmBerlaku()),
                 ];
             })
             ->values()

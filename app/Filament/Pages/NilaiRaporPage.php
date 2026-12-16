@@ -33,7 +33,7 @@ class NilaiRaporPage extends Page
 
     protected static ?string $navigationLabel = 'Nilai Rapor';
 
-    protected static ?string $title = 'Nilai Rapor (Esai & Keterampilan)';
+    protected static ?string $title = 'Nilai Rapor';
 
     protected static ?int $navigationSort = 5;
 
@@ -84,7 +84,7 @@ class NilaiRaporPage extends Page
         if (! $p) {
             return;
         }
-        $this->bobot = ['persen_pg' => (int) $p->persen_pg] + $p->bobotRapor();
+        $this->bobot = ['kkm' => $p->kkmBerlaku(), 'persen_pg' => (int) $p->persen_pg] + $p->bobotRapor();
         $manual = NilaiRapor::where('pengajaran_id', $p->id)->get()->keyBy('siswa_id');
         foreach (Siswa::where('kelas_id', $p->kelas_id)->orderBy('nama')->pluck('id') as $id) {
             $m = $manual->get($id);
@@ -118,6 +118,7 @@ class NilaiRaporPage extends Page
             }
         }
         $this->validate([
+            'bobot.kkm' => ['required', 'integer', 'between:1,100'],
             'bobot.persen_pg' => ['required', 'integer', 'between:0,100'],
             'bobot.nh' => ['required', 'integer', 'between:0,100'],
             'bobot.uts_p' => ['required', 'integer', 'between:0,100'],
@@ -125,7 +126,7 @@ class NilaiRaporPage extends Page
             'bobot.uas_p' => ['required', 'integer', 'between:0,100'],
             'bobot.uas_k' => ['required', 'integer', 'between:0,100'],
             'isi.*.*' => ['nullable', 'numeric', 'between:0,100'],
-        ], [], ['isi.*.*' => 'nilai', 'bobot.persen_pg' => 'persen PG']);
+        ], [], ['isi.*.*' => 'nilai', 'bobot.persen_pg' => 'persen PG', 'bobot.kkm' => 'KKM']);
 
         $total = (int) $this->bobot['nh'] + (int) $this->bobot['uts_p'] + (int) $this->bobot['uts_k'] + (int) $this->bobot['uas_p'] + (int) $this->bobot['uas_k'];
         if ($total !== 100) {
@@ -134,7 +135,9 @@ class NilaiRaporPage extends Page
             return;
         }
 
+        $kkm = (int) $this->bobot['kkm'];
         $p->update([
+            'kkm' => $kkm === (int) ($p->mapel?->kkm ?? 75) ? null : $kkm,
             'persen_pg' => (int) $this->bobot['persen_pg'],
             'bobot_nh' => (int) $this->bobot['nh'], 'bobot_uts_p' => (int) $this->bobot['uts_p'], 'bobot_uts_k' => (int) $this->bobot['uts_k'],
             'bobot_uas_p' => (int) $this->bobot['uas_p'], 'bobot_uas_k' => (int) $this->bobot['uas_k'],

@@ -15,7 +15,7 @@ class Pengajaran extends Model
     protected $fillable = [
         'guru_id', 'mapel_id', 'kelas_id',
         'bobot_tugas', 'bobot_ulangan_harian', 'bobot_uts', 'bobot_uas', 'bobot_praktik',
-        'persen_pg', 'bobot_nh', 'bobot_uts_p', 'bobot_uts_k', 'bobot_uas_p', 'bobot_uas_k',
+        'kkm', 'persen_pg', 'bobot_nh', 'bobot_uts_p', 'bobot_uts_k', 'bobot_uas_p', 'bobot_uas_k',
     ];
 
     /** Kolom rapor => label, urut seperti di rapor. */
@@ -72,6 +72,12 @@ class Pengajaran extends Model
         }
 
         return $b;
+    }
+
+    /** KKM yang dipakai: diatur guru untuk mapel-kelas ini, selain itu KKM mapel. */
+    public function kkmBerlaku(): int
+    {
+        return (int) ($this->kkm ?: ($this->mapel?->kkm ?? 75));
     }
 
     public function nilaiRapors(): HasMany

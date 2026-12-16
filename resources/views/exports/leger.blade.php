@@ -8,6 +8,6 @@
     <tr><td></td></tr>
     <tr><td><strong>Keterangan kode mapel:</strong></td></tr>
     @foreach ($leger['pengajarans'] as $pengajaran)
-        <tr><td>{{ $pengajaran->mapel->kode }}</td><td>{{ $pengajaran->mapel->nama }} (KKM {{ $pengajaran->mapel->kkm }})</td></tr>
+        <tr><td>{{ $pengajaran->mapel->kode }}</td><td>{{ $pengajaran->mapel->nama }} (KKM {{ $pengajaran->kkmBerlaku() }})</td></tr>
     @endforeach
 </table>
