@@ -1,0 +1,105 @@
+# Sistem Informasi SMK
+
+Aplikasi nilai dan absensi untuk SMK, dibuat dengan **Laravel 12**, **Filament 5**, dan **MySQL**.
+
+## Fitur versi 1
+
+- **Data master**: tahun ajaran & semester, jurusan (kompetensi keahlian), kelas + wali kelas, mata pelajaran (KKM, kelompok, urutan rapor), guru, siswa (data orang tua), pengguna.
+- **Pembagian mengajar**: guru X mengajar mapel Y di kelas Z, lengkap dengan **bobot nilai** (tugas, ulangan harian, UTS, UAS, praktik; total wajib 100%).
+- **Input absensi** per pertemuan: semua siswa kelas otomatis muncul dengan status Hadir, guru cukup mengubah yang Sakit / Izin / Alpa.
+- **Input nilai** per kegiatan (misal "Tugas 1", "UH Bab 2", "UTS"): satu layar untuk seluruh siswa kelas.
+- **Nilai akhir otomatis**: rata-rata tiap komponen × bobot. Komponen yang belum ada nilainya tidak ikut dihitung, jadi nilai tetap wajar di tengah semester.
+- **Rekap absensi** harian, bulanan, semester, atau rentang tanggal; bisa diunduh ke Excel.
+- **Leger nilai** per kelas (jumlah, rata-rata, ranking, nilai di bawah KKM ditandai merah); unduh Excel atau PDF.
+- **Rapor PDF** per siswa (nilai per komponen, nilai akhir, predikat, ketidakhadiran, tanda tangan wali kelas).
+- **Hak akses**:
+  | Peran | Akses |
+  |---|---|
+  | Admin (TU) | Semua menu |
+  | Guru | Input absensi & nilai untuk mapel yang diajarnya, lihat pembagian mengajarnya |
+  | Wali kelas (guru yang ditunjuk di data kelas) | + rekap absensi, leger, daftar siswa, dan rapor kelasnya |
+  | Siswa / Orang tua | Halaman "Nilai & Absensi" (hanya baca) dan unduh rapor sendiri / anaknya |
+
+Notifikasi WhatsApp ke orang tua saat siswa alpa direncanakan untuk tahap 2.
+
+## Kebutuhan
+
+- PHP 8.2+ dengan ekstensi `pdo_mysql`, `mbstring`, `intl`, `gd`, `zip`, `xml`
+- Composer 2
+- MySQL 8 / MariaDB 10.6+
+
+## Instalasi
+
+```bash
+git clone https://github.com/giman22/informasi_smk.git
+cd informasi_smk
+composer install
+cp .env.example .env
+php artisan key:generate
+```
+
+Atur koneksi database dan identitas sekolah di `.env`:
+
+```
+DB_DATABASE=informasi_smk
+DB_USERNAME=root
+DB_PASSWORD=
+
+SEKOLAH_NAMA="SMK Negeri 1 ..."
+SEKOLAH_ALAMAT="Jl. ..."
+SEKOLAH_KOTA="..."
+
+ADMIN_EMAIL=admin@sekolah.test
+ADMIN_PASSWORD=ganti-password-ini
+```
+
+Buat tabel dan akun admin:
+
+```bash
+php artisan migrate --seed
+php artisan serve
+```
+
+Buka `http://localhost:8000/admin` lalu login dengan `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
+
+### Data contoh (opsional)
+
+```bash
+php artisan migrate:fresh --seeder=DemoSeeder --seed
+```
+
+Berisi 1 kelas (X TKJ 1), 10 siswa, 7 mapel, absensi dan nilai acak. Semua akun contoh memakai password `password`:
+`admin@sekolah.test`, `budi@sekolah.test` (guru & wali kelas), `siti@sekolah.test` (guru), `siswa1@sekolah.test`, `ortu1@sekolah.test`.
+**Jangan jalankan DemoSeeder di server produksi.**
+
+## Alur pemakaian
+
+1. Admin mengisi **Tahun Ajaran** (tandai yang aktif), **Jurusan**, **Mata Pelajaran**, **Guru**, **Kelas** (pilih wali kelas), lalu **Siswa**.
+2. Admin mengatur **Pembagian Mengajar** dan bobot nilai tiap mapel di tiap kelas.
+3. Guru login, membuka **Input Absensi** setiap pertemuan dan **Input Nilai** setiap ada tugas / ulangan.
+4. Wali kelas / admin membuka **Rekap Absensi**, **Leger Nilai**, dan mencetak **Rapor** dari menu Siswa.
+5. Bila perlu, buat akun login siswa / orang tua dari form siswa (bagian "Akun login").
+
+## Rumus nilai
+
+```
+nilai akhir = Σ (rata-rata komponen × bobot komponen) / Σ bobot komponen yang sudah ada nilainya
+```
+
+Predikat: A ≥ 90, B ≥ 80, C ≥ KKM, D < KKM.
+
+## Pengembangan
+
+```bash
+php artisan test     # menjalankan tes otomatis (SQLite in-memory)
+./vendor/bin/pint    # merapikan kode
+```
+
+Struktur penting:
+
+- `app/Models` — model data
+- `app/Services/PenilaianService.php` — hitung nilai akhir, leger, rapor
+- `app/Services/RekapAbsensiService.php` — rekap absensi
+- `app/Filament/Resources` — menu data master & input
+- `app/Filament/Pages` — rekap absensi, leger, halaman siswa/ortu
+- `resources/views/pdf` — tampilan rapor & leger PDF
