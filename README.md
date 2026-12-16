@@ -129,3 +129,12 @@ Data siswa bisa dikirim dari Moodle (tombol *Kirim data siswa ke SIS*): username
 Siswa dicocokkan lewat NISN atau NIS = username Moodle. Nilai masuk ke penilaian kelas siswa sesuai pembagian mengajar (pengajaran) mapel tersebut. Kirim ulang memperbarui nilai, tidak membuat penilaian ganda.
 
 API (Bearer token): `GET /api/cbt/ping`, `GET /api/cbt/referensi`, `POST /api/cbt/nilai`, `POST /api/cbt/siswa`.
+
+## Rapor format sekolah
+
+- **Akademik → Nilai Rapor** (guru): atur persen PG vs esai dan bobot kolom (Nilai Harian, UTS/UAS pengetahuan & keterampilan, total 100%), lalu isi nilai esai dan keterampilan. PG terisi otomatis dari CBT.
+- Pengetahuan = PG × persen PG + esai × sisa persen. Tanpa nilai PG dianggap belum mengikuti.
+- Keterangan otomatis: *Tuntas* atau *Remedial (belum mengikuti …; di bawah KKM: …)*; kolom remedial tercetak di Lembar Perbaikan.
+- **Laporan → Ekstrakurikuler** (wali kelas/admin): ekskul, predikat, keterangan.
+- **Pengaturan → Identitas Sekolah**: isi kop rapor (yayasan, akreditasi, program keahlian, alamat, kepala sekolah).
+- Cetak: tombol *Rapor* di daftar Siswa, atau *Cetak rapor kelas* di Leger Nilai (satu PDF satu kelas).

@@ -1,0 +1,121 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\JenisPenilaian;
+use App\Filament\Pages\EkskulSiswaPage;
+use App\Filament\Pages\NilaiRaporPage;
+use App\Models\EkskulSiswa;
+use App\Models\NilaiRapor;
+use App\Models\Penilaian;
+use App\Models\User;
+use App\Services\RaporService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class RaporBaruTest extends TestCase
+{
+    use DataSekolah, RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->buatDataSekolah();
+    }
+
+    private function nilai($siswa, JenisPenilaian $jenis, float $n): void
+    {
+        $p = Penilaian::create(['pengajaran_id' => $this->pengajaran->id, 'jenis' => $jenis, 'judul' => $jenis->value, 'tanggal' => '2026-12-01']);
+        $p->nilais()->create(['siswa_id' => $siswa->id, 'nilai' => $n]);
+    }
+
+    public function test_pengetahuan_gabungan_pg_dan_esai_sesuai_persen(): void
+    {
+        $this->assertSame(82.0, RaporService::pengetahuan(80, 90, 80));
+        $this->assertSame(80.0, RaporService::pengetahuan(80, null, 70));
+        $this->assertNull(RaporService::pengetahuan(null, 90, 70));
+        $this->assertSame(90.0, RaporService::pengetahuan(null, 90, 0));
+        $this->assertSame(80.0, RaporService::pengetahuan(80, 10, 100));
+        $this->assertNull(RaporService::pengetahuan(null, null, 70));
+    }
+
+    public function test_nilai_akhir_dan_keterangan_remedial(): void
+    {
+        $ani = $this->buatSiswa('Ani');
+        $this->pengajaran->update(['persen_pg' => 70, 'bobot_nh' => 30, 'bobot_uts_p' => 15, 'bobot_uts_k' => 10, 'bobot_uas_p' => 30, 'bobot_uas_k' => 15]);
+        $this->nilai($ani, JenisPenilaian::UlanganHarian, 80);
+        $this->nilai($ani, JenisPenilaian::Uts, 60);   // PG CBT
+        NilaiRapor::create(['pengajaran_id' => $this->pengajaran->id, 'siswa_id' => $ani->id, 'uts_esai' => 70, 'uts_keterampilan' => 85]);
+
+        $b = app(RaporService::class)->barisPengajaran($this->pengajaran->fresh('mapel'), [$ani->id])[$ani->id];
+
+        $this->assertEquals(63.0, $b['kolom']['uts_p']);   // 60*0.7 + 70*0.3
+        $this->assertTrue($b['remedial']);
+        $this->assertStringContainsString('Belum mengikuti UAS pengetahuan, UAS keterampilan', $b['keterangan']);
+        $this->assertStringContainsString('Di bawah KKM: UTS pengetahuan', $b['keterangan']);
+        // (80*30 + 63*15 + 85*10) / 55
+        $this->assertEquals(round((80 * 30 + 63 * 15 + 85 * 10) / 55, 2), $b['nilai_akhir']);
+
+        $rapor = app(RaporService::class)->rapor($ani->fresh('kelas'));
+        $this->assertCount(3, $rapor['perbaikan']);
+    }
+
+    public function test_guru_mengisi_nilai_rapor_dan_bobot(): void
+    {
+        $ani = $this->buatSiswa('Ani');
+        $this->actingAs($this->guruUser);
+
+        Livewire::test(NilaiRaporPage::class)
+            ->set('bobot.persen_pg', 60)
+            ->set("isi.{$ani->id}.uas_esai", '75,5')
+            ->set("isi.{$ani->id}.uas_keterampilan", '88')
+            ->call('simpan')
+            ->assertHasNoErrors();
+
+        $this->assertSame(60, $this->pengajaran->fresh()->persen_pg);
+        $this->assertEquals(75.5, NilaiRapor::where('siswa_id', $ani->id)->value('uas_esai'));
+
+        Livewire::test(NilaiRaporPage::class)->set('bobot.nh', 50)->call('simpan')->assertHasErrors('bobot.nh');
+    }
+
+    public function test_guru_lain_tidak_bisa_mengisi_pengajaran_orang_lain(): void
+    {
+        $this->buatSiswa('Ani');
+        $this->actingAs($this->guruLain());
+
+        Livewire::test(NilaiRaporPage::class)
+            ->set('data.pengajaran_id', $this->pengajaran->id)
+            ->assertSet('isi', []);
+    }
+
+    public function test_ekskul_dan_cetak_rapor_kelas(): void
+    {
+        $ani = $this->buatSiswa('Ani');
+        $this->actingAs($this->guruUser);   // wali kelas
+
+        Livewire::test(EkskulSiswaPage::class)
+            ->set("isi.{$ani->id}.0.nama", 'Pramuka')
+            ->set("isi.{$ani->id}.0.predikat", 'A')
+            ->call('simpan')->assertHasNoErrors();
+        $this->assertSame('Pramuka', EkskulSiswa::where('siswa_id', $ani->id)->value('nama'));
+
+        $this->get(route('rapor.kelas', $this->kelas))->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->get(route('rapor.pdf', $ani))->assertOk();
+
+        $this->actingAs($this->guruLain());
+        $this->get(route('rapor.kelas', $this->kelas))->assertForbidden();
+    }
+
+    public function test_menu_rapor_terbuka(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $this->get('/admin/nilai-rapor')->assertOk();
+        $this->get('/admin/ekskul-siswa')->assertOk();
+        $this->get('/admin/identitas-sekolah')->assertOk();
+        $this->actingAs($this->guruLain());
+        $this->get('/admin/identitas-sekolah')->assertForbidden();
+        $this->get('/admin/nilai-rapor')->assertOk();
+        $this->get('/admin/ekskul-siswa')->assertForbidden();
+    }
+}

@@ -15,6 +15,16 @@ class Pengajaran extends Model
     protected $fillable = [
         'guru_id', 'mapel_id', 'kelas_id',
         'bobot_tugas', 'bobot_ulangan_harian', 'bobot_uts', 'bobot_uas', 'bobot_praktik',
+        'persen_pg', 'bobot_nh', 'bobot_uts_p', 'bobot_uts_k', 'bobot_uas_p', 'bobot_uas_k',
+    ];
+
+    /** Kolom rapor => label, urut seperti di rapor. */
+    public const KOLOM_RAPOR = [
+        'nh' => 'ulangan harian',
+        'uts_p' => 'UTS pengetahuan',
+        'uts_k' => 'UTS keterampilan',
+        'uas_p' => 'UAS pengetahuan',
+        'uas_k' => 'UAS keterampilan',
     ];
 
     public function guru(): BelongsTo
@@ -51,6 +61,22 @@ class Pengajaran extends Model
         }
 
         return $bobot;
+    }
+
+    /** @return array<string, int> bobot kolom rapor (nh, uts_p, uts_k, uas_p, uas_k) */
+    public function bobotRapor(): array
+    {
+        $b = [];
+        foreach (array_keys(self::KOLOM_RAPOR) as $k) {
+            $b[$k] = (int) ($this->{'bobot_'.$k} ?? 0);
+        }
+
+        return $b;
+    }
+
+    public function nilaiRapors(): HasMany
+    {
+        return $this->hasMany(NilaiRapor::class);
     }
 
     public function totalBobot(): int
