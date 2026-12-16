@@ -9,4 +9,5 @@ Route::prefix('cbt')->middleware([TokenCbt::class, 'throttle:60,1'])->group(func
     Route::get('ping', [CbtController::class, 'ping']);
     Route::get('referensi', [CbtController::class, 'referensi']);
     Route::post('nilai', [CbtController::class, 'nilai']);
+    Route::post('siswa', [CbtController::class, 'siswa']);
 });

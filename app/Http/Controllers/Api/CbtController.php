@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\JenisPenilaian;
+use App\Enums\Semester;
 use App\Http\Controllers\Controller;
 use App\Services\SinkronCbtService;
 use Illuminate\Http\JsonResponse;
@@ -31,6 +32,7 @@ class CbtController extends Controller
             'items.*.ref' => ['required', 'string', 'max:60'],
             'items.*.judul' => ['required', 'string', 'max:255'],
             'items.*.mapel_id' => ['required', 'integer'],
+            'items.*.mapel_baru' => ['nullable', 'string', 'max:255'],
             'items.*.nilai' => ['present', 'array'],
             'items.*.nilai.*.username' => ['nullable', 'string', 'max:100'],
             'items.*.nilai.*.nisn' => ['nullable', 'string', 'max:30'],
@@ -39,5 +41,19 @@ class CbtController extends Controller
         ]);
 
         return response()->json($service->impor($data));
+    }
+
+    public function siswa(Request $request, SinkronCbtService $service): JsonResponse
+    {
+        $data = $request->validate([
+            'tahun_ajaran.nama' => ['required', 'string', 'regex:/^\d{4}\/\d{4}$/'],
+            'tahun_ajaran.semester' => ['required', Rule::enum(Semester::class)],
+            'siswa' => ['required', 'array', 'min:1', 'max:1000'],
+            'siswa.*.nisn' => ['required', 'string', 'max:20'],
+            'siswa.*.nama' => ['nullable', 'string', 'max:255'],
+            'siswa.*.kelas' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        return response()->json($service->imporSiswa($data));
     }
 }

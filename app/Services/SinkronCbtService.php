@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Enums\JenisPenilaian;
+use App\Enums\Semester;
+use App\Models\Jurusan;
 use App\Models\Kelas;
 use App\Models\Mapel;
 use App\Models\Pengajaran;
@@ -65,14 +67,19 @@ class SinkronCbtService
 
     private function imporItem(array $item, JenisPenilaian $jenis, string $tanggal, array &$total): array
     {
-        $out = ['ref' => $item['ref'], 'judul' => $item['judul'], 'kelas' => [], 'tidak_cocok' => [], 'tanpa_pengajaran' => []];
+        $out = ['ref' => $item['ref'], 'judul' => $item['judul'], 'kelas' => [], 'tidak_cocok' => [], 'tanpa_pengajaran' => [], 'pengajaran_baru' => []];
         $mapel = Mapel::find($item['mapel_id'] ?? 0);
+        if (! $mapel && trim((string) ($item['mapel_baru'] ?? '')) !== '') {
+            $mapel = $this->mapelBaru(trim($item['mapel_baru']));
+            $out['mapel_baru'] = true;
+        }
         if (! $mapel) {
             $out['error'] = 'Mapel tujuan tidak ditemukan di SIS.';
 
             return $out;
         }
         $out['mapel'] = $mapel->nama;
+        $out['mapel_id'] = $mapel->id;
 
         // Cocokkan siswa: NISN, lalu NIS (username Moodle biasanya NISN/NIS).
         $kunci = collect($item['nilai'])->flatMap(fn ($n) => array_filter([$n['nisn'] ?? null, $n['username'] ?? null]))
@@ -103,9 +110,9 @@ class SinkronCbtService
             $pengajaran = Pengajaran::where('mapel_id', $mapel->id)->where('kelas_id', $kelasId)->first();
             $kelas = Kelas::find($kelasId);
             if (! $pengajaran) {
-                $out['tanpa_pengajaran'][] = $kelas?->nama;
-
-                continue;
+                // Buat pembagian mengajar otomatis; guru bisa diisi admin belakangan.
+                $pengajaran = Pengajaran::create(['mapel_id' => $mapel->id, 'kelas_id' => $kelasId, 'guru_id' => null]);
+                $out['pengajaran_baru'][] = $kelas?->nama;
             }
             $ref = Str::limit('cbt:'.$item['ref'].':'.$jenis->value.':'.$kelasId, 120, '');
             $penilaian = Penilaian::updateOrCreate(['ref' => $ref], [
@@ -121,5 +128,81 @@ class SinkronCbtService
         $out['tidak_cocok'] = array_slice($out['tidak_cocok'], 0, 50);
 
         return $out;
+    }
+
+    private function mapelBaru(string $nama): Mapel
+    {
+        $ada = Mapel::whereRaw('LOWER(nama) = ?', [Str::lower($nama)])->first();
+        if ($ada) {
+            return $ada;
+        }
+        $dasar = Str::upper(Str::limit(preg_replace('/[^A-Za-z0-9]/', '', Str::ascii($nama)) ?: 'MAPEL', 16, ''));
+        $kode = $dasar;
+        for ($i = 2; Mapel::where('kode', $kode)->exists(); $i++) {
+            $kode = Str::limit($dasar, 16, '').$i;
+        }
+
+        return Mapel::create(['kode' => $kode, 'nama' => $nama]);
+    }
+
+    /**
+     * Impor data siswa dari akun Moodle: username = NISN, nama depan = nama, nama belakang = kelas.
+     *
+     * @param  array{tahun_ajaran:array{nama:string, semester:string}, siswa:array}  $data
+     */
+    public function imporSiswa(array $data): array
+    {
+        $r = ['tahun_ajaran' => null, 'kelas_baru' => 0, 'siswa_baru' => 0, 'siswa_diperbarui' => 0, 'dilewati' => []];
+
+        DB::transaction(function () use ($data, &$r) {
+            $ta = TahunAjaran::firstOrNew(['nama' => $data['tahun_ajaran']['nama'], 'semester' => $data['tahun_ajaran']['semester']]);
+            $ta->aktif = true;
+            $ta->save();
+            $r['tahun_ajaran'] = $ta->label;
+
+            $kelasCache = [];
+            foreach ($data['siswa'] as $s) {
+                $nisn = trim((string) $s['nisn']);
+                $namaKelas = preg_replace('/\s+/', ' ', trim((string) ($s['kelas'] ?? '')));
+                if ($nisn === '' || $namaKelas === '') {
+                    $r['dilewati'][] = trim($nisn.' '.($s['nama'] ?? '')).' (kelas kosong)';
+
+                    continue;
+                }
+                if (! isset($kelasCache[$namaKelas])) {
+                    $kelas = Kelas::where('tahun_ajaran_id', $ta->id)->where('nama', $namaKelas)->first();
+                    if (! $kelas) {
+                        [$tingkat, $jur] = $this->uraiKelas($namaKelas);
+                        $jurusan = Jurusan::firstOrCreate(['kode' => $jur], ['nama' => $jur]);
+                        $kelas = Kelas::create(['nama' => $namaKelas, 'tingkat' => $tingkat, 'jurusan_id' => $jurusan->id, 'tahun_ajaran_id' => $ta->id]);
+                        $r['kelas_baru']++;
+                    }
+                    $kelasCache[$namaKelas] = $kelas->id;
+                }
+                $siswa = Siswa::where('nisn', $nisn)->orWhere('nis', $nisn)->first();
+                $isi = ['nama' => trim((string) $s['nama']) ?: $nisn, 'kelas_id' => $kelasCache[$namaKelas]];
+                if ($siswa) {
+                    $siswa->fill($isi + ['nisn' => $siswa->nisn ?: $nisn])->save();
+                    $r['siswa_diperbarui']++;
+                } else {
+                    Siswa::create($isi + ['nis' => $nisn, 'nisn' => $nisn]);
+                    $r['siswa_baru']++;
+                }
+            }
+        });
+        $r['dilewati'] = array_slice($r['dilewati'], 0, 50);
+
+        return ['ok' => true] + $r;
+    }
+
+    /** "XI RPL 1" -> ['XI', 'RPL'], "10 TKJ" -> ['X', 'TKJ']. */
+    private function uraiKelas(string $nama): array
+    {
+        $bagian = preg_split('/\s+/', Str::upper($nama));
+        $angka = ['10' => 'X', '11' => 'XI', '12' => 'XII', '13' => 'XIII'];
+        $tingkat = $angka[$bagian[0]] ?? (in_array($bagian[0], ['X', 'XI', 'XII', 'XIII'], true) ? $bagian[0] : Str::limit($bagian[0], 5, ''));
+        $jur = Str::limit(preg_replace('/[^A-Z0-9]/', '', $bagian[1] ?? '') ?: 'UMUM', 20, '');
+
+        return [$tingkat, $jur];
     }
 }

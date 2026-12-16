@@ -124,6 +124,8 @@ Nilai ujian CBT bisa dikirim langsung ke SIS dari Moodle (Panel Lentera → **Si
 2. Di Panel Lentera → Sinkron SIS: isi alamat SIS dan tempel token → *Simpan & cek koneksi*.
 3. Pilih jenis nilai (Ulangan Harian / UTS / UAS / …) dan kategori course, pasangkan tiap course ke mapel SIS, lalu **Kirim**.
 
+Data siswa bisa dikirim dari Moodle (tombol *Kirim data siswa ke SIS*): username = NISN, nama depan = nama, nama belakang = kelas; tahun ajaran yang dipilih dijadikan aktif dan kelas dibuat otomatis. Mapel yang belum ada bisa dibuat langsung dari nama course, dan pembagian mengajar dibuat otomatis (guru diisi belakangan).
+
 Siswa dicocokkan lewat NISN atau NIS = username Moodle. Nilai masuk ke penilaian kelas siswa sesuai pembagian mengajar (pengajaran) mapel tersebut. Kirim ulang memperbarui nilai, tidak membuat penilaian ganda.
 
-API (Bearer token): `GET /api/cbt/ping`, `GET /api/cbt/referensi`, `POST /api/cbt/nilai`.
+API (Bearer token): `GET /api/cbt/ping`, `GET /api/cbt/referensi`, `POST /api/cbt/nilai`, `POST /api/cbt/siswa`.
