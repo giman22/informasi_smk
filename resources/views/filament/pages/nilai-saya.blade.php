@@ -18,7 +18,7 @@
             @if ($item['absensi'])
                 <p style="margin-bottom: .75rem">
                     <strong>Kehadiran semester ini:</strong>
-                    Hadir {{ $item['absensi']['H'] }}, Sakit {{ $item['absensi']['S'] }},
+                    @if ($item['absensi']['H'] !== null)Hadir {{ $item['absensi']['H'] }}, @endif Sakit {{ $item['absensi']['S'] }},
                     Izin {{ $item['absensi']['I'] }}, Alpa {{ $item['absensi']['A'] }}
                     @if ($item['absensi']['persen_hadir'] !== null)
                         ({{ $item['absensi']['persen_hadir'] }}% hadir)
@@ -30,7 +30,10 @@
                 <table class="smk-table">
                     <thead>
                         <tr>
-                            <th>Mata pelajaran</th><th>KKM</th><th>Tugas</th><th>UH</th><th>UTS</th><th>UAS</th><th>Praktik</th><th>Nilai akhir</th><th>Predikat</th>
+                            <th rowspan="2">Mata pelajaran</th><th rowspan="2">KKM</th><th rowspan="2">Nilai harian</th><th colspan="2">UTS</th><th colspan="2">UAS</th><th rowspan="2">Nilai akhir</th><th rowspan="2">Keterangan</th>
+                        </tr>
+                        <tr>
+                            <th>Pengetahuan</th><th>Keterampilan</th><th>Pengetahuan</th><th>Keterampilan</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -38,11 +41,11 @@
                             <tr>
                                 <td>{{ $r['mapel'] }}</td>
                                 <td class="num">{{ $r['kkm'] }}</td>
-                                @foreach (['tugas', 'ulangan_harian', 'uts', 'uas', 'praktik'] as $k)
-                                    <td class="num">{{ $r['komponen'][$k] ?? '-' }}</td>
+                                @foreach (['nh', 'uts_p', 'uts_k', 'uas_p', 'uas_k'] as $k)
+                                    <td class="num @if ($r['kolom'][$k] !== null && $r['kolom'][$k] < $r['kkm']) bawah-kkm @endif">{{ $r['kolom'][$k] ?? '-' }}</td>
                                 @endforeach
                                 <td class="num @if ($r['nilai_akhir'] !== null && $r['nilai_akhir'] < $r['kkm']) bawah-kkm @endif">{{ $r['nilai_akhir'] ?? '-' }}</td>
-                                <td class="num">{{ $r['predikat'] }}</td>
+                                <td style="font-size:.8rem">{{ $r['keterangan'] }}</td>
                             </tr>
                         @empty
                             <tr><td colspan="9" class="num">Belum ada mata pelajaran.</td></tr>

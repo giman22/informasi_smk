@@ -4,12 +4,14 @@ namespace Tests\Feature;
 
 use App\Enums\JenisPenilaian;
 use App\Filament\Pages\EkskulSiswaPage;
+use App\Filament\Pages\KehadiranRaporPage;
 use App\Filament\Pages\NilaiRaporPage;
 use App\Models\EkskulSiswa;
 use App\Models\KehadiranRapor;
 use App\Models\NilaiRapor;
 use App\Models\Penilaian;
 use App\Models\User;
+use App\Services\PenilaianService;
 use App\Services\RaporService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -101,7 +103,7 @@ class RaporBaruTest extends TestCase
             ->call('simpan')->assertHasNoErrors();
         $this->assertSame('Pramuka', EkskulSiswa::where('siswa_id', $ani->id)->value('nama'));
 
-        Livewire::test(EkskulSiswaPage::class)
+        Livewire::test(KehadiranRaporPage::class)
             ->set("hadir.{$ani->id}.sakit", 3)->set("hadir.{$ani->id}.alpa", 1)
             ->call('simpan')->assertHasNoErrors();
         $kh = KehadiranRapor::where('siswa_id', $ani->id)->first();
@@ -114,11 +116,24 @@ class RaporBaruTest extends TestCase
         $this->get(route('rapor.kelas', $this->kelas))->assertForbidden();
     }
 
+    public function test_leger_sama_dengan_nilai_akhir_rapor(): void
+    {
+        $ani = $this->buatSiswa('Ani');
+        $this->nilai($ani, JenisPenilaian::UlanganHarian, 80);
+        $this->nilai($ani, JenisPenilaian::Uts, 60);
+        NilaiRapor::create(['pengajaran_id' => $this->pengajaran->id, 'siswa_id' => $ani->id, 'uts_esai' => 70, 'uts_keterampilan' => 85, 'uas_keterampilan' => 90]);
+
+        $rapor = app(RaporService::class)->rapor($ani->fresh('kelas'))['baris'][0]['nilai_akhir'];
+        $leger = app(PenilaianService::class)->leger($this->kelas)['baris'][0]['nilai'][$this->pengajaran->id];
+        $this->assertSame($rapor, $leger);
+    }
+
     public function test_menu_rapor_terbuka(): void
     {
         $this->actingAs(User::factory()->admin()->create());
         $this->get('/admin/nilai-rapor')->assertOk();
         $this->get('/admin/ekskul-siswa')->assertOk();
+        $this->get('/admin/kehadiran-rapor')->assertOk();
         $this->get('/admin/identitas-sekolah')->assertOk();
         $this->actingAs($this->guruLain());
         $this->get('/admin/identitas-sekolah')->assertForbidden();

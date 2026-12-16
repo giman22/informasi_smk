@@ -2,8 +2,9 @@
 
 namespace App\Filament\Pages;
 
+use App\Models\KehadiranRapor;
 use App\Models\Siswa;
-use App\Services\PenilaianService;
+use App\Services\RaporService;
 use App\Services\RekapAbsensiService;
 use BackedEnum;
 use Filament\Pages\Page;
@@ -30,7 +31,7 @@ class NilaiSaya extends Page
     /** @return array<int, array{siswa: Siswa, rapor: array, absensi: array|null}> */
     public function dataSiswa(): array
     {
-        $penilaian = app(PenilaianService::class);
+        $penilaian = app(RaporService::class);
         $rekap = app(RekapAbsensiService::class);
 
         return Siswa::with('kelas.tahunAjaran', 'kelas.waliKelas')
@@ -42,9 +43,13 @@ class NilaiSaya extends Page
                 if ($ta = $siswa->kelas?->tahunAjaran) {
                     [$dari, $sampai] = $ta->rentang();
                     $absensi = $rekap->rekapSiswa($siswa, $dari, $sampai);
+                    $m = KehadiranRapor::where('siswa_id', $siswa->id)->where('tahun_ajaran_id', $ta->id)->first();
+                    if ($m) {
+                        $absensi = ['H' => null, 'S' => $m->sakit, 'I' => $m->izin, 'A' => $m->alpa, 'persen_hadir' => null];
+                    }
                 }
 
-                return ['siswa' => $siswa, 'rapor' => $penilaian->rapor($siswa), 'absensi' => $absensi];
+                return ['siswa' => $siswa, 'rapor' => $penilaian->rapor($siswa)['baris'], 'absensi' => $absensi];
             })
             ->all();
     }

@@ -11,7 +11,7 @@
     <x-filament::section>
         <x-slot name="heading">Leger {{ $kelas?->nama ?? '' }}</x-slot>
         <x-slot name="description">
-            Nilai akhir per mapel dihitung otomatis dari bobot di menu Pembagian Mengajar. Nilai merah berada di bawah KKM.
+            Nilai per mapel = Nilai Akhir di rapor (bobot diatur guru di menu Nilai Rapor). Nilai merah berada di bawah KKM.
         </x-slot>
 
         @if (! $leger || empty($leger['baris']))

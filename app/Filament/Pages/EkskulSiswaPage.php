@@ -4,7 +4,6 @@ namespace App\Filament\Pages;
 
 use App\Filament\Support\OpsiKelas;
 use App\Models\EkskulSiswa;
-use App\Models\KehadiranRapor;
 use App\Models\Kelas;
 use App\Models\Siswa;
 use BackedEnum;
@@ -16,7 +15,7 @@ use Filament\Support\Icons\Heroicon;
 use UnitEnum;
 
 /**
- * Wali kelas / admin mengisi ekstrakurikuler (maks. 3 per siswa) dan kehadiran (sakit/izin/alpa) untuk rapor.
+ * Wali kelas / admin mengisi ekstrakurikuler siswa untuk rapor (maks. 3 per siswa).
  *
  * @property-read Schema $form
  */
@@ -32,9 +31,9 @@ class EkskulSiswaPage extends Page
 
     protected static string|UnitEnum|null $navigationGroup = 'Laporan';
 
-    protected static ?string $navigationLabel = 'Ekskul & Kehadiran';
+    protected static ?string $navigationLabel = 'Ekstrakurikuler';
 
-    protected static ?string $title = 'Ekstrakurikuler & Kehadiran (Rapor)';
+    protected static ?string $title = 'Ekstrakurikuler (Rapor)';
 
     protected static ?int $navigationSort = 4;
 
@@ -43,9 +42,6 @@ class EkskulSiswaPage extends Page
 
     /** @var array<int|string, array<int, array<string, string>>> */
     public array $isi = [];
-
-    /** @var array<int|string, array<string, int|string>> */
-    public array $hadir = [];
 
     public static function canAccess(): bool
     {
@@ -83,17 +79,13 @@ class EkskulSiswaPage extends Page
     public function muat(): void
     {
         $this->isi = [];
-        $this->hadir = [];
         $k = $this->kelas();
         if (! $k) {
             return;
         }
         $ada = EkskulSiswa::where('tahun_ajaran_id', $k->tahun_ajaran_id)->whereIn('siswa_id', $this->siswa()->pluck('id'))
             ->orderBy('id')->get()->groupBy('siswa_id');
-        $kh = KehadiranRapor::where('tahun_ajaran_id', $k->tahun_ajaran_id)->whereIn('siswa_id', $this->siswa()->pluck('id'))->get()->keyBy('siswa_id');
         foreach ($this->siswa() as $s) {
-            $h = $kh->get($s->id);
-            $this->hadir[$s->id] = ['sakit' => $h->sakit ?? '', 'izin' => $h->izin ?? '', 'alpa' => $h->alpa ?? ''];
             for ($i = 0; $i < self::BARIS; $i++) {
                 $e = $ada->get($s->id)?->values()->get($i);
                 $this->isi[$s->id][$i] = ['nama' => $e->nama ?? '', 'predikat' => $e->predikat ?? '', 'keterangan' => $e->keterangan ?? ''];
@@ -111,8 +103,7 @@ class EkskulSiswaPage extends Page
             'isi.*.*.nama' => ['nullable', 'string', 'max:100'],
             'isi.*.*.predikat' => ['nullable', 'in:A,B,C,D'],
             'isi.*.*.keterangan' => ['nullable', 'string', 'max:255'],
-            'hadir.*.*' => ['nullable', 'integer', 'between:0,365'],
-        ], [], ['hadir.*.*' => 'kehadiran']);
+        ]);
         $sah = $this->siswa()->pluck('id')->flip();
         foreach ($this->isi as $siswaId => $baris) {
             if (! $sah->has((int) $siswaId)) {
@@ -129,21 +120,6 @@ class EkskulSiswaPage extends Page
                 ]);
             }
         }
-        foreach ($this->hadir as $siswaId => $h) {
-            if (! $sah->has((int) $siswaId)) {
-                continue;
-            }
-            $nilai = array_map(fn ($v) => $v === '' || $v === null ? null : (int) $v, $h);
-            if (array_filter($nilai, fn ($v) => $v !== null) === []) {
-                KehadiranRapor::where('siswa_id', $siswaId)->where('tahun_ajaran_id', $k->tahun_ajaran_id)->delete();
-
-                continue;
-            }
-            KehadiranRapor::updateOrCreate(
-                ['siswa_id' => (int) $siswaId, 'tahun_ajaran_id' => $k->tahun_ajaran_id],
-                ['sakit' => $nilai['sakit'] ?? 0, 'izin' => $nilai['izin'] ?? 0, 'alpa' => $nilai['alpa'] ?? 0],
-            );
-        }
-        Notification::make()->title('Ekskul & kehadiran tersimpan')->success()->send();
+        Notification::make()->title('Data ekstrakurikuler tersimpan')->success()->send();
     }
 }

@@ -81,7 +81,7 @@ class PenilaianService
     }
 
     /**
-     * Leger nilai satu kelas.
+     * Leger nilai satu kelas. Nilai per mapel = nilai akhir rapor (lihat RaporService).
      *
      * @return array{
      *     pengajarans: Collection<int, Pengajaran>,
@@ -99,11 +99,12 @@ class PenilaianService
         $siswas = $kelas->siswas()->get();
         $siswaIds = $siswas->pluck('id')->all();
 
+        // Nilai akhir sama persis dengan rapor (NH, pengetahuan PG+esai, keterampilan, bobot Nilai Rapor).
+        $raporService = app(RaporService::class);
         $nilaiPerPengajaran = [];
         foreach ($pengajarans as $pengajaran) {
-            $rata = $this->rataRataKomponen($pengajaran, $siswaIds);
-            foreach ($siswaIds as $id) {
-                $nilaiPerPengajaran[$pengajaran->id][$id] = $this->hitungNilaiAkhir($pengajaran, $rata[$id] ?? []);
+            foreach ($raporService->barisPengajaran($pengajaran, $siswaIds) as $id => $b) {
+                $nilaiPerPengajaran[$pengajaran->id][$id] = $b['nilai_akhir'];
             }
         }
 
