@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\KehadiranRapor;
 use App\Models\Kelas;
 use App\Models\Siswa;
 use App\Models\User;
@@ -41,8 +42,13 @@ class RaporController extends Controller
             $siswa->load('kelas.tahunAjaran', 'kelas.jurusan', 'kelas.waliKelas');
             $absensi = ['S' => 0, 'I' => 0, 'A' => 0];
             if ($tahunAjaran = $siswa->kelas?->tahunAjaran) {
-                [$dari, $sampai] = $tahunAjaran->rentang();
-                $absensi = $rekap->rekapSiswa($siswa, $dari, $sampai);
+                $manual = KehadiranRapor::where('siswa_id', $siswa->id)->where('tahun_ajaran_id', $tahunAjaran->id)->first();
+                if ($manual) {
+                    $absensi = ['S' => $manual->sakit, 'I' => $manual->izin, 'A' => $manual->alpa];
+                } else {
+                    [$dari, $sampai] = $tahunAjaran->rentang();
+                    $absensi = $rekap->rekapSiswa($siswa, $dari, $sampai);
+                }
             }
             $daftar[] = ['siswa' => $siswa, 'rapor' => $rapor->rapor($siswa), 'absensi' => $absensi];
         }
