@@ -9,7 +9,11 @@
     <form wire:submit="simpan" style="display:flex;flex-direction:column;gap:1rem">
         <x-filament::section>
             <x-slot name="heading">Ekstrakurikuler {{ $this->kelas()?->nama }}</x-slot>
-            <x-slot name="description">Isi nama ekskul, predikat (A/B/C/D), dan keterangan. Kosongkan nama untuk menghapus baris. Data ini tercetak di rapor.</x-slot>
+            <x-slot name="description">Pilih ekskul dan predikat; keterangan terisi otomatis (A sangat baik, B baik, C cukup, D kurang) dan masih bisa diubah. Pilih "-" untuk menghapus baris. Daftar ekskul diatur admin di Data Master → Ekstrakurikuler.</x-slot>
+            @php($opsi = $this->opsiEkskul())
+            @if (! $opsi)
+                <p style="color:rgb(217 119 6);font-size:.875rem;margin-bottom:.75rem">Master ekstrakurikuler masih kosong. Admin perlu mengisi daftar ekskul di Data Master → Ekstrakurikuler.</p>
+            @endif
             @if ($siswa->isEmpty())
                 <p class="smk-muted">Belum ada siswa.</p>
             @else
@@ -24,9 +28,10 @@
                                             <td class="num" rowspan="{{ \App\Filament\Pages\EkskulSiswaPage::BARIS }}">{{ $n + 1 }}</td>
                                             <td rowspan="{{ \App\Filament\Pages\EkskulSiswaPage::BARIS }}">{{ $s->nama }}</td>
                                         @endif
-                                        <td><input class="ek-in" wire:model="isi.{{ $s->id }}.{{ $i }}.nama" placeholder="{{ $i === 0 ? 'mis. Pramuka' : '' }}"></td>
-                                        <td><select class="ek-in" style="min-width:4rem" wire:model="isi.{{ $s->id }}.{{ $i }}.predikat"><option value="">-</option>@foreach (['A', 'B', 'C', 'D'] as $pr)<option>{{ $pr }}</option>@endforeach</select></td>
-                                        <td><input class="ek-in" wire:model="isi.{{ $s->id }}.{{ $i }}.keterangan"></td>
+                                        @php($sekarang = $isi[$s->id][$i]['nama'] ?? '')
+                                        <td><select class="ek-in" wire:model.live="isi.{{ $s->id }}.{{ $i }}.nama"><option value="">-</option>@foreach ($opsi as $o)<option value="{{ $o }}">{{ $o }}</option>@endforeach @if ($sekarang !== '' && ! in_array($sekarang, $opsi, true))<option value="{{ $sekarang }}">{{ $sekarang }}</option>@endif</select></td>
+                                        <td><select class="ek-in" style="min-width:4rem" wire:model.live="isi.{{ $s->id }}.{{ $i }}.predikat"><option value="">-</option>@foreach (['A', 'B', 'C', 'D'] as $pr)<option>{{ $pr }}</option>@endforeach</select></td>
+                                        <td><textarea class="ek-in" rows="2" style="min-width:18rem" wire:model="isi.{{ $s->id }}.{{ $i }}.keterangan"></textarea></td>
                                     </tr>
                                 @endfor
                             @endforeach

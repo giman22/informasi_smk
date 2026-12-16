@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Support\OpsiKelas;
+use App\Models\Ekskul;
 use App\Models\EkskulSiswa;
 use App\Models\Kelas;
 use App\Models\Siswa;
@@ -76,6 +77,25 @@ class EkskulSiswaPage extends Page
         return $k ? Siswa::where('kelas_id', $k->id)->orderBy('nama')->get(['id', 'nama']) : collect();
     }
 
+    /** @return array<int, string> nama ekskul aktif (master) */
+    public function opsiEkskul(): array
+    {
+        return Ekskul::where('aktif', true)->orderBy('nama')->pluck('nama')->all();
+    }
+
+    /** Saat ekskul/predikat diganti, keterangan otomatis diisi (kecuali sudah ditulis sendiri). */
+    public function updatedIsi($nilai, string $kunci): void
+    {
+        $bagian = explode('.', $kunci);   // siswa.baris.kolom
+        if (count($bagian) !== 3 || ! in_array($bagian[2], ['nama', 'predikat'], true)) {
+            return;
+        }
+        $baris = &$this->isi[$bagian[0]][$bagian[1]];
+        if (EkskulSiswa::otomatis($baris['keterangan'] ?? '')) {
+            $baris['keterangan'] = trim($baris['nama'] ?? '') === '' ? '' : EkskulSiswa::keteranganOtomatis($baris['nama'], $baris['predikat'] ?? null);
+        }
+    }
+
     public function muat(): void
     {
         $this->isi = [];
@@ -116,7 +136,8 @@ class EkskulSiswaPage extends Page
                 }
                 EkskulSiswa::create([
                     'siswa_id' => (int) $siswaId, 'tahun_ajaran_id' => $k->tahun_ajaran_id,
-                    'nama' => trim($b['nama']), 'predikat' => ($b['predikat'] ?? '') ?: null, 'keterangan' => trim($b['keterangan'] ?? '') ?: null,
+                    'nama' => trim($b['nama']), 'predikat' => ($b['predikat'] ?? '') ?: null,
+                    'keterangan' => trim($b['keterangan'] ?? '') ?: (EkskulSiswa::keteranganOtomatis($b['nama'], ($b['predikat'] ?? '') ?: null) ?: null),
                 ]);
             }
         }
