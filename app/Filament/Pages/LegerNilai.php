@@ -75,6 +75,12 @@ class LegerNilai extends Page
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('rapor')
+                ->label('Cetak rapor kelas')
+                ->icon(Heroicon::OutlinedPrinter)
+                ->color('success')
+                ->disabled(fn () => ! $this->kelas())
+                ->url(fn () => $this->kelas() ? route('rapor.kelas', $this->kelas()) : null, shouldOpenInNewTab: true),
             Action::make('excel')
                 ->label('Unduh Excel')
                 ->icon(Heroicon::OutlinedArrowDownTray)

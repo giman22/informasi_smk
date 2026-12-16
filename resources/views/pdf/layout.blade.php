@@ -32,8 +32,8 @@
                     @endif
                 </td>
                 <td style="text-align: center;">
-                    <div class="sekolah">{{ config('sekolah.nama') }}</div>
-                    <div>{{ config('sekolah.alamat') }}</div>
+                    <div class="sekolah">{{ \App\Support\Sekolah::get('nama') }}</div>
+                    <div>{{ \App\Support\Sekolah::get('alamat') }}</div>
                 </td>
                 <td style="width: 70px;"></td>
             </tr>

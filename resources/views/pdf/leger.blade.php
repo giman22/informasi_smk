@@ -18,7 +18,7 @@
         <tr>
             <td></td>
             <td>
-                {{ config('sekolah.kota') }}, {{ now()->translatedFormat('d F Y') }}<br>
+                {{ \App\Support\Sekolah::get('kota') }}, {{ now()->translatedFormat('d F Y') }}<br>
                 Wali Kelas<br><br><br><br>
                 <strong>{{ $kelas->waliKelas?->nama ?? '........................' }}</strong><br>
                 NIP. {{ $kelas->waliKelas?->nip ?? '-' }}

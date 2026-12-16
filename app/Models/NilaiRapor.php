@@ -1,0 +1,29 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/** Nilai rapor yang diisi guru: esai dan keterampilan UTS/UAS. */
+class NilaiRapor extends Model
+{
+    public const KOLOM = ['uts_esai', 'uts_keterampilan', 'uas_esai', 'uas_keterampilan'];
+
+    protected $fillable = ['pengajaran_id', 'siswa_id', 'uts_esai', 'uts_keterampilan', 'uas_esai', 'uas_keterampilan'];
+
+    protected function casts(): array
+    {
+        return array_fill_keys(self::KOLOM, 'float');
+    }
+
+    public function pengajaran(): BelongsTo
+    {
+        return $this->belongsTo(Pengajaran::class);
+    }
+
+    public function siswa(): BelongsTo
+    {
+        return $this->belongsTo(Siswa::class);
+    }
+}
