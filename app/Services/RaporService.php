@@ -3,11 +3,14 @@
 namespace App\Services;
 
 use App\Enums\JenisPenilaian;
+use App\Models\CatatanRapor;
 use App\Models\EkskulSiswa;
+use App\Models\KehadiranRapor;
 use App\Models\Nilai;
 use App\Models\NilaiRapor;
 use App\Models\Pengajaran;
 use App\Models\Siswa;
+use Illuminate\Support\Str;
 
 /**
  * Rapor format sekolah.
@@ -225,5 +228,108 @@ class RaporService
         }
 
         return ['baris' => $baris, 'perbaikan' => $perbaikan, 'ekskul' => $ekskul];
+    }
+
+    /**
+     * Kehadiran rapor banyak siswa: isian wali kelas; bila kosong, rekap absensi pertemuan.
+     *
+     * @param  iterable<Siswa>  $siswas  (dengan relasi kelas.tahunAjaran)
+     * @return array<int, array{S: int, I: int, A: int}>
+     */
+    public function kehadiranBanyak(iterable $siswas): array
+    {
+        $siswas = collect($siswas);
+        $manual = KehadiranRapor::whereIn('siswa_id', $siswas->pluck('id'))->get()->groupBy('siswa_id');
+        $hasil = [];
+        $perlu = [];
+        foreach ($siswas as $s) {
+            $ta = $s->kelas?->tahunAjaran;
+            $m = $ta ? $manual->get($s->id)?->firstWhere('tahun_ajaran_id', $ta->id) : null;
+            $hasil[$s->id] = $m ? ['S' => $m->sakit, 'I' => $m->izin, 'A' => $m->alpa] : ['S' => 0, 'I' => 0, 'A' => 0];
+            if (! $m && $ta) {
+                $perlu[$ta->id][] = $s->id;
+            }
+        }
+        foreach ($perlu as $ids) {
+            [$dari, $sampai] = $siswas->firstWhere('id', $ids[0])->kelas->tahunAjaran->rentang();
+            foreach (app(RekapAbsensiService::class)->hitung($ids, $dari, $sampai) as $id => $j) {
+                $hasil[$id] = ['S' => $j['S'], 'I' => $j['I'], 'A' => $j['A']];
+            }
+        }
+
+        return $hasil;
+    }
+
+    /** Catatan wali kelas otomatis dari nilai, ekskul, dan kehadiran. */
+    public static function catatanOtomatis(Siswa $siswa, array $rapor, array $absensi): string
+    {
+        $panggilan = 'Ananda '.Str::of($siswa->nama)->title()->explode(' ')->first();
+        $nilai = collect($rapor['baris'])->filter(fn ($b) => $b['nilai_akhir'] !== null);
+        $kal = [];
+
+        if ($nilai->isEmpty()) {
+            $kal[] = "{$panggilan} belum memiliki nilai akhir pada semester ini.";
+        } else {
+            $rata = $nilai->avg('nilai_akhir');
+            $kkm = (int) round($nilai->avg('kkm'));
+            $mutu = match (true) {
+                $rata >= 90 => 'sangat baik',
+                $rata >= 80 => 'baik',
+                $rata >= $kkm => 'cukup baik',
+                default => 'masih perlu ditingkatkan',
+            };
+            $terbaik = $nilai->sortByDesc('nilai_akhir')->take(2)->pluck('mapel')->all();
+            $kal[] = "{$panggilan} menunjukkan hasil belajar yang {$mutu} dengan rata-rata nilai ".number_format($rata, 1, ',', '')
+                .', terutama pada mata pelajaran '.implode(' dan ', $terbaik).'.';
+        }
+
+        $remedial = collect($rapor['baris'])->filter(fn ($b) => $b['remedial'])->pluck('mapel')->unique()->values();
+        if ($remedial->isNotEmpty()) {
+            $daftar = $remedial->count() > 3 ? $remedial->take(3)->implode(', ').' dan '.($remedial->count() - 3).' mapel lainnya' : $remedial->implode(', ');
+            $kal[] = "Perlu mengikuti perbaikan pada {$daftar}.";
+        } elseif ($nilai->isNotEmpty()) {
+            $kal[] = 'Seluruh mata pelajaran telah tuntas.';
+        }
+
+        $ekskul = collect($rapor['ekskul']);
+        if ($ekskul->isNotEmpty()) {
+            $baik = $ekskul->filter(fn ($e) => in_array($e->predikat, ['A', 'B'], true))->pluck('nama');
+            $kal[] = $baik->isNotEmpty()
+                ? 'Aktif dan berprestasi dalam kegiatan '.$baik->implode(', ').'.'
+                : 'Perlu lebih aktif dalam kegiatan '.$ekskul->pluck('nama')->implode(', ').'.';
+        } else {
+            $kal[] = 'Diharapkan ikut aktif dalam kegiatan ekstrakurikuler.';
+        }
+
+        $alpa = (int) ($absensi['A'] ?? 0);
+        $tidakHadir = $alpa + (int) ($absensi['S'] ?? 0) + (int) ($absensi['I'] ?? 0);
+        $kal[] = match (true) {
+            $alpa >= 3 => "Kedisiplinan kehadiran perlu ditingkatkan (alpha {$alpa} hari).",
+            $alpa > 0 => 'Hindari ketidakhadiran tanpa keterangan.',
+            $tidakHadir === 0 => 'Kehadiran sangat baik, pertahankan.',
+            default => 'Kehadiran baik.',
+        };
+        $kal[] = 'Terus semangat belajar dan tingkatkan prestasimu.';
+
+        return implode(' ', $kal);
+    }
+
+    /**
+     * Catatan yang tercetak untuk banyak siswa: tulisan wali kelas bila ada, selain itu otomatis.
+     *
+     * @return array<int, array{teks: string, manual: bool, otomatis: string}>
+     */
+    public function catatanBanyak(iterable $siswas, array $rapor, array $absensi): array
+    {
+        $siswas = collect($siswas);
+        $manual = CatatanRapor::whereIn('siswa_id', $siswas->pluck('id'))->get()->groupBy('siswa_id');
+        $hasil = [];
+        foreach ($siswas as $s) {
+            $auto = self::catatanOtomatis($s, $rapor[$s->id], $absensi[$s->id] ?? []);
+            $m = $manual->get($s->id)?->firstWhere('tahun_ajaran_id', $s->kelas?->tahun_ajaran_id);
+            $hasil[$s->id] = ['teks' => $m?->catatan ?: $auto, 'manual' => (bool) $m, 'otomatis' => $auto];
+        }
+
+        return $hasil;
     }
 }
