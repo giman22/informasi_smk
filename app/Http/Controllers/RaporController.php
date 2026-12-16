@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\RaporService;
 use App\Services\RekapAbsensiService;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -37,23 +38,34 @@ class RaporController extends Controller
     private function pdf(array $siswas, RaporService $rapor, RekapAbsensiService $rekap)
     {
         @set_time_limit(300);
-        $daftar = [];
-        foreach ($siswas as $siswa) {
-            $siswa->load('kelas.tahunAjaran', 'kelas.jurusan', 'kelas.waliKelas');
-            $absensi = ['S' => 0, 'I' => 0, 'A' => 0];
-            if ($tahunAjaran = $siswa->kelas?->tahunAjaran) {
-                $manual = KehadiranRapor::where('siswa_id', $siswa->id)->where('tahun_ajaran_id', $tahunAjaran->id)->first();
-                if ($manual) {
-                    $absensi = ['S' => $manual->sakit, 'I' => $manual->izin, 'A' => $manual->alpa];
-                } else {
-                    [$dari, $sampai] = $tahunAjaran->rentang();
-                    $absensi = $rekap->rekapSiswa($siswa, $dari, $sampai);
-                }
+        $siswas = (new Collection($siswas))->load('kelas.tahunAjaran', 'kelas.jurusan', 'kelas.waliKelas');
+        $data = $rapor->raporBanyak($siswas->all());
+
+        // Kehadiran: isian wali kelas; bila kosong, rekap absensi pertemuan.
+        $manual = KehadiranRapor::whereIn('siswa_id', $siswas->pluck('id'))->get()->groupBy('siswa_id');
+        $absensi = [];
+        $rekapPerlu = [];
+        foreach ($siswas as $s) {
+            $ta = $s->kelas?->tahunAjaran;
+            $m = $ta ? $manual->get($s->id)?->firstWhere('tahun_ajaran_id', $ta->id) : null;
+            $absensi[$s->id] = $m ? ['S' => $m->sakit, 'I' => $m->izin, 'A' => $m->alpa] : ['S' => 0, 'I' => 0, 'A' => 0];
+            if (! $m && $ta) {
+                $rekapPerlu[$ta->id][] = $s->id;
             }
-            $daftar[] = ['siswa' => $siswa, 'rapor' => $rapor->rapor($siswa), 'absensi' => $absensi];
+        }
+        foreach ($rekapPerlu as $taId => $ids) {
+            $ta = $siswas->firstWhere('id', $ids[0])->kelas->tahunAjaran;
+            [$dari, $sampai] = $ta->rentang();
+            foreach ($rekap->hitung($ids, $dari, $sampai) as $id => $j) {
+                $absensi[$id] = ['S' => $j['S'], 'I' => $j['I'], 'A' => $j['A']];
+            }
         }
 
-        return Pdf::loadView('pdf.rapor', ['daftar' => $daftar, 'tanggal' => now()->translatedFormat('d F Y')])->setPaper('a4');
+        $daftar = $siswas->map(fn (Siswa $s) => ['siswa' => $s, 'rapor' => $data[$s->id], 'absensi' => $absensi[$s->id]])->all();
+
+        return Pdf::loadView('pdf.rapor', ['daftar' => $daftar, 'tanggal' => now()->translatedFormat('d F Y')])
+            ->setPaper('a4')
+            ->setOption('isFontSubsettingEnabled', true);
     }
 
     public static function bolehLihat(?User $user, Siswa $siswa): bool
