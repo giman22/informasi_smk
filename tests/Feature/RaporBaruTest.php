@@ -6,6 +6,7 @@ use App\Enums\JenisPenilaian;
 use App\Filament\Pages\EkskulSiswaPage;
 use App\Filament\Pages\NilaiRaporPage;
 use App\Models\EkskulSiswa;
+use App\Models\KehadiranRapor;
 use App\Models\NilaiRapor;
 use App\Models\Penilaian;
 use App\Models\User;
@@ -99,6 +100,12 @@ class RaporBaruTest extends TestCase
             ->set("isi.{$ani->id}.0.predikat", 'A')
             ->call('simpan')->assertHasNoErrors();
         $this->assertSame('Pramuka', EkskulSiswa::where('siswa_id', $ani->id)->value('nama'));
+
+        Livewire::test(EkskulSiswaPage::class)
+            ->set("hadir.{$ani->id}.sakit", 3)->set("hadir.{$ani->id}.alpa", 1)
+            ->call('simpan')->assertHasNoErrors();
+        $kh = KehadiranRapor::where('siswa_id', $ani->id)->first();
+        $this->assertSame([3, 0, 1], [$kh->sakit, $kh->izin, $kh->alpa]);
 
         $this->get(route('rapor.kelas', $this->kelas))->assertOk()->assertHeader('content-type', 'application/pdf');
         $this->get(route('rapor.pdf', $ani))->assertOk();

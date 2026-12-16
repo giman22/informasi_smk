@@ -95,9 +95,9 @@
                 <td style="vertical-align: top;">
                     <div class="sub">Kehadiran</div>
                     <table class="t">
-                        <tr><td>Sakit</td><td class="n" style="width: 35%">{{ $absensi['S'] }}</td></tr>
-                        <tr><td>Alpha</td><td class="n">{{ $absensi['A'] }}</td></tr>
-                        <tr><td>Izin</td><td class="n">{{ $absensi['I'] }}</td></tr>
+                        <tr><td>Sakit</td><td class="n" style="width: 35%">{{ $absensi['S'] }} hari</td></tr>
+                        <tr><td>Alpha</td><td class="n">{{ $absensi['A'] }} hari</td></tr>
+                        <tr><td>Izin</td><td class="n">{{ $absensi['I'] }} hari</td></tr>
                     </table>
                 </td>
             </tr>
