@@ -12,7 +12,7 @@ class Penilaian extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['pengajaran_id', 'jenis', 'judul', 'tanggal'];
+    protected $fillable = ['pengajaran_id', 'jenis', 'judul', 'tanggal', 'ref'];
 
     protected function casts(): array
     {
