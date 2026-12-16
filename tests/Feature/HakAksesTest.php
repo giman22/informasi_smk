@@ -26,7 +26,7 @@ class HakAksesTest extends TestCase
     {
         $this->actingAs(User::factory()->admin()->create());
 
-        foreach (['siswas', 'gurus', 'kelas', 'mapels', 'jurusans', 'tahun-ajarans', 'users', 'pengajarans', 'pertemuans', 'penilaians', 'rekap-absensi', 'leger-nilai'] as $path) {
+        foreach (['siswas', 'gurus', 'kelas', 'mapels', 'jurusans', 'tahun-ajarans', 'users', 'pengajarans', 'pertemuans', 'penilaians', 'rekap-absensi', 'leger-nilai', 'integrasi-cbt'] as $path) {
             $this->get("/admin/{$path}")->assertOk();
         }
         $this->get('/admin/nilai-saya')->assertForbidden();
@@ -36,7 +36,7 @@ class HakAksesTest extends TestCase
     {
         $this->actingAs($this->guruLain());
 
-        foreach (['gurus', 'kelas', 'mapels', 'users', 'siswas', 'rekap-absensi', 'leger-nilai'] as $path) {
+        foreach (['gurus', 'kelas', 'mapels', 'users', 'siswas', 'rekap-absensi', 'leger-nilai', 'integrasi-cbt'] as $path) {
             $this->get("/admin/{$path}")->assertForbidden();
         }
         $this->get('/admin/pertemuans')->assertOk();

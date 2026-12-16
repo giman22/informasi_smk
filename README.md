@@ -115,3 +115,15 @@ Struktur penting:
 - `app/Filament/Resources` — menu data master & input
 - `app/Filament/Pages` — rekap absensi, leger, halaman siswa/ortu
 - `resources/views/pdf` — tampilan rapor & leger PDF
+
+## Integrasi CBT (Moodle / Panel Lentera)
+
+Nilai ujian CBT bisa dikirim langsung ke SIS dari Moodle (Panel Lentera → **Sinkron SIS**).
+
+1. Login admin SIS → **Pengaturan → Integrasi CBT** → **Buat token**. Salin token (hanya tampil sekali).
+2. Di Panel Lentera → Sinkron SIS: isi alamat SIS dan tempel token → *Simpan & cek koneksi*.
+3. Pilih jenis nilai (Ulangan Harian / UTS / UAS / …) dan kategori course, pasangkan tiap course ke mapel SIS, lalu **Kirim**.
+
+Siswa dicocokkan lewat NISN atau NIS = username Moodle. Nilai masuk ke penilaian kelas siswa sesuai pembagian mengajar (pengajaran) mapel tersebut. Kirim ulang memperbarui nilai, tidak membuat penilaian ganda.
+
+API (Bearer token): `GET /api/cbt/ping`, `GET /api/cbt/referensi`, `POST /api/cbt/nilai`.
