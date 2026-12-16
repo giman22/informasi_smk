@@ -3,7 +3,8 @@
 use App\Http\Controllers\RaporController;
 use Illuminate\Support\Facades\Route;
 
-Route::redirect('/', '/admin');
+// Beranda: halaman kecil berisi meta pratinjau link (WhatsApp/Facebook), langsung diarahkan ke panel.
+Route::view('/', 'beranda');
 
 Route::middleware('auth')->group(function () {
     Route::get('/rapor/kelas/{kelas}', [RaporController::class, 'kelas'])->name('rapor.kelas');
