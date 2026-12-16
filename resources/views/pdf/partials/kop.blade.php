@@ -1,9 +1,9 @@
-@php($logo = public_path(config('sekolah.logo')))
+@php($logo = \App\Support\Sekolah::logoPdf())
 <table class="kop2">
     <tr>
         <td style="width: 80px; text-align: center;">
-            @if (is_file($logo))
-                <img src="data:image/{{ pathinfo($logo, PATHINFO_EXTENSION) }};base64,{{ base64_encode(file_get_contents($logo)) }}" style="width: 72px;" alt="Logo">
+            @if ($logo)
+                <img src="{{ $logo }}" style="width: 72px;" alt="Logo">
             @endif
         </td>
         <td style="text-align: center;">

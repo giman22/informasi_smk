@@ -175,15 +175,45 @@ class RaporService
     /** Data lengkap rapor satu siswa. */
     public function rapor(Siswa $siswa): array
     {
-        $baris = [];
-        if ($siswa->kelas) {
-            $pengajarans = $siswa->kelas->pengajarans()->with(['mapel', 'guru'])->get()
-                ->sortBy(fn (Pengajaran $p) => [$p->mapel->urutan, $p->mapel->nama]);
-            foreach ($pengajarans as $p) {
-                $baris[] = $this->barisPengajaran($p, [$siswa->id])[$siswa->id];
+        return $this->raporBanyak([$siswa])[$siswa->id];
+    }
+
+    /**
+     * Rapor banyak siswa sekaligus (mis. satu kelas): query dihitung per mapel, bukan per siswa.
+     *
+     * @param  array<int, Siswa>  $siswas
+     * @return array<int, array> [siswa_id => rapor]
+     */
+    public function raporBanyak(array $siswas): array
+    {
+        $hasil = [];
+        $perKelas = collect($siswas)->groupBy(fn (Siswa $s) => (int) $s->kelas_id);
+        $ekskul = EkskulSiswa::whereIn('siswa_id', collect($siswas)->pluck('id'))->orderBy('id')->get()->groupBy('siswa_id');
+
+        foreach ($perKelas as $kelasId => $kumpulan) {
+            $ids = $kumpulan->pluck('id')->all();
+            $barisPer = array_fill_keys($ids, []);
+            $kelas = $kumpulan->first()->kelas;
+            if ($kelas) {
+                $pengajarans = $kelas->pengajarans()->with(['mapel', 'guru'])->get()
+                    ->sortBy(fn (Pengajaran $p) => [$p->mapel->urutan, $p->mapel->nama]);
+                foreach ($pengajarans as $p) {
+                    foreach ($this->barisPengajaran($p, $ids) as $id => $b) {
+                        $barisPer[$id][] = $b;
+                    }
+                }
+            }
+            foreach ($kumpulan as $siswa) {
+                $hasil[$siswa->id] = $this->susun($barisPer[$siswa->id], ($ekskul->get($siswa->id) ?? collect())
+                    ->when($kelas, fn ($c) => $c->where('tahun_ajaran_id', $kelas->tahun_ajaran_id))->values());
             }
         }
 
+        return $hasil;
+    }
+
+    private function susun(array $baris, $ekskul): array
+    {
         // Lembar perbaikan: satu baris per kolom yang perlu diperbaiki.
         $perbaikan = [];
         foreach ($baris as $b) {
@@ -193,10 +223,6 @@ class RaporService
                 }
             }
         }
-
-        $ekskul = EkskulSiswa::where('siswa_id', $siswa->id)
-            ->when($siswa->kelas, fn ($q) => $q->where('tahun_ajaran_id', $siswa->kelas->tahun_ajaran_id))
-            ->orderBy('id')->get();
 
         return ['baris' => $baris, 'perbaikan' => $perbaikan, 'ekskul' => $ekskul];
     }

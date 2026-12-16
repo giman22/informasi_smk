@@ -5,7 +5,7 @@
     <title>Rapor</title>
     <style>
         @page { margin: 22px 28px; }
-        body { font-family: DejaVu Sans, sans-serif; font-size: 9.5px; color: #111; }
+        body { font-family: Helvetica, Arial, sans-serif; font-size: 9.5px; color: #111; }
         table { width: 100%; border-collapse: collapse; }
         .kop2 td { vertical-align: middle; padding: 0; }
         .k-yys { font-size: 11px; font-weight: bold; }
