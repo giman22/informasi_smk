@@ -1,0 +1,52 @@
+name: deploy
+
+# Setelah tes lulus di main, masuk ke Hostinger lewat SSH lalu jalankan
+# deploy/remote-update.sh (git pull, composer install, migrate, optimize).
+# Butuh secrets: SSH_HOST, SSH_PRIVATE_KEY. Opsional: SSH_PORT (65002), SSH_USER (u511186487).
+
+on:
+  workflow_run:
+    workflows: [tests]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT || '65002' }}
+      SSH_USER: ${{ secrets.SSH_USER || 'u511186487' }}
+      HAS_KEY: ${{ secrets.SSH_PRIVATE_KEY != '' }}
+    steps:
+      - name: Cek secrets
+        run: |
+          if [ -z "$SSH_HOST" ] || [ "$HAS_KEY" != "true" ]; then
+            echo "::error::Secrets SSH_HOST dan SSH_PRIVATE_KEY belum diisi di Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Siapkan kunci SSH
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "${{ secrets.SSH_PRIVATE_KEY }}" | tr -d '\r' > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "$SSH_PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Deploy ke Hostinger
+        run: |
+          ssh -i ~/.ssh/id_deploy -p "$SSH_PORT" -o BatchMode=yes -o ConnectTimeout=30 \
+            "$SSH_USER@$SSH_HOST" 'bash -s' < deploy/remote-update.sh
