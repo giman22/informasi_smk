@@ -31,11 +31,11 @@ class NilaiRaporPage extends Page
 
     protected static string|UnitEnum|null $navigationGroup = 'Akademik';
 
-    protected static ?string $navigationLabel = 'Nilai Rapor';
+    protected static ?string $navigationLabel = 'Olah Nilai Rapor';
 
-    protected static ?string $title = 'Nilai Rapor';
+    protected static ?string $title = 'Olah Nilai Rapor';
 
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 4;
 
     /** @var array<string, mixed>|null */
     public ?array $data = [];
@@ -53,9 +53,16 @@ class NilaiRaporPage extends Page
         return $user && ($user->isAdmin() || $user->isGuru());
     }
 
+    public function getSubheading(): ?string
+    {
+        return 'Langkah 2: olah bahan dari Daftar Penilaian jadi nilai rapor — atur KKM & bobot, isi nilai harian manual, esai, dan keterampilan.';
+    }
+
     public function mount(): void
     {
-        $this->form->fill(['pengajaran_id' => array_key_first(OpsiPengajaran::untukUserLogin())]);
+        $opsi = OpsiPengajaran::untukUserLogin();
+        $minta = (int) request()->query('pengajaran');   // dari tombol di dasbor guru
+        $this->form->fill(['pengajaran_id' => array_key_exists($minta, $opsi) ? $minta : array_key_first($opsi)]);
         $this->muat();
     }
 

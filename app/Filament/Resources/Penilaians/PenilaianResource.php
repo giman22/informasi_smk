@@ -27,11 +27,11 @@ class PenilaianResource extends Resource
 
     protected static ?string $modelLabel = 'penilaian';
 
-    protected static ?string $pluralModelLabel = 'Penilaian';
+    protected static ?string $pluralModelLabel = 'Daftar Penilaian';
 
     protected static ?int $navigationSort = 3;
 
-    protected static ?string $navigationLabel = 'Input Nilai';
+    protected static ?string $navigationLabel = 'Daftar Penilaian';
 
     /** Penilaian terkunci tidak bisa dihapus; admin harus membuka kuncinya dulu. */
     public static function canDelete(Model $record): bool
