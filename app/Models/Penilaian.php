@@ -12,11 +12,17 @@ class Penilaian extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['pengajaran_id', 'jenis', 'judul', 'tanggal', 'ref'];
+    protected $fillable = ['pengajaran_id', 'jenis', 'judul', 'tanggal', 'ref', 'terkunci'];
 
     protected function casts(): array
     {
-        return ['jenis' => JenisPenilaian::class, 'tanggal' => 'date'];
+        return ['jenis' => JenisPenilaian::class, 'tanggal' => 'date', 'terkunci' => 'boolean'];
+    }
+
+    /** Penilaian hasil sinkron dari CBT (Moodle). */
+    public function dariCbt(): bool
+    {
+        return $this->ref !== null && str_starts_with($this->ref, 'cbt:');
     }
 
     public function pengajaran(): BelongsTo

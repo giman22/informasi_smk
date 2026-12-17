@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Penilaians\Schemas;
 
 use App\Enums\JenisPenilaian;
 use App\Filament\Support\OpsiPengajaran;
+use App\Models\Penilaian;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Repeater\TableColumn;
@@ -18,8 +19,10 @@ class PenilaianForm
 {
     public static function configure(Schema $schema): Schema
     {
+        $terkunci = fn (?Penilaian $record) => (bool) $record?->terkunci;
+
         return $schema->columns(1)->components([
-            Section::make('Kegiatan penilaian')->columns(4)->schema([
+            Section::make('Kegiatan penilaian')->columns(4)->disabled($terkunci)->schema([
                 Select::make('pengajaran_id')->label('Mapel & kelas')
                     ->options(fn () => OpsiPengajaran::untukUserLogin())
                     ->in(fn () => array_keys(OpsiPengajaran::untukUserLogin()))
@@ -32,19 +35,27 @@ class PenilaianForm
                 TextInput::make('judul')->label('Judul / keterangan')->placeholder('Contoh: UH 1 Jaringan Dasar')->required()->columnSpanFull(),
             ]),
             Section::make('Nilai siswa')
-                ->description('Isi nilai 0 sampai 100. Kosongkan bila siswa belum mengikuti.')
+                ->disabled($terkunci)
+                ->description(fn (?Penilaian $record) => match (true) {
+                    (bool) $record?->terkunci => 'Nilai ini dikunci sehingga tidak bisa diubah. Admin bisa membuka kunci di daftar Input Nilai.',
+                    (bool) $record?->dariCbt() => 'Nilai dari CBT dibuka untuk diedit. Nilai yang Anda ubah tidak tertimpa saat sinkron ulang; kolom "Nilai CBT" menunjukkan nilai asli dari CBT.',
+                    default => 'Isi nilai 0 sampai 100. Kosongkan bila siswa belum mengikuti.',
+                })
                 ->schema([
                     Repeater::make('nilais')
                         ->hiddenLabel()
                         ->relationship()
-                        ->table([
+                        ->table(fn (?Penilaian $record) => array_filter([
                             TableColumn::make('Siswa'),
+                            $record?->dariCbt() ? TableColumn::make('Nilai CBT') : null,
                             TableColumn::make('Nilai'),
-                        ])
+                        ]))
                         ->schema([
                             Select::make('siswa_id')->relationship('siswa', 'nama')
                                 ->disabled()->dehydrated()->required()
                                 ->in(fn (Get $get) => OpsiPengajaran::siswaIdsKelas($get('../../pengajaran_id'))),
+                            TextInput::make('nilai_cbt')->disabled()->dehydrated(false)->placeholder('-')
+                                ->visible(fn ($livewire) => (bool) ($livewire->record ?? null)?->dariCbt()),
                             TextInput::make('nilai')->numeric()->minValue(0)->maxValue(100)->step(0.01),
                         ])
                         ->addable(false)->deletable(false)->reorderable(false)
