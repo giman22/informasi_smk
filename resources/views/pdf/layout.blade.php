@@ -16,6 +16,7 @@
         .smk-table th { background: #e5e5e5; text-align: center; }
         .smk-table td.num { text-align: center; }
         .smk-table td.bawah-kkm { color: #c00; font-weight: bold; }
+        .smk-table td.remedial { text-decoration: underline; font-style: italic; }
         .info td { padding: 1px 4px; }
         .ttd { margin-top: 30px; width: 100%; }
         .ttd td { width: 50%; text-align: center; vertical-align: top; }

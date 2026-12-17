@@ -8,6 +8,7 @@
 
     @include('exports.leger-tabel')
 
+    <p>Merah: di bawah KKM. Miring bergaris bawah: nilai awal di bawah KKM (remedial).</p>
     <p>
         @foreach ($leger['pengajarans'] as $pengajaran)
             <strong>{{ $pengajaran->mapel->kode }}</strong>: {{ $pengajaran->mapel->nama }}@if (! $loop->last), @endif

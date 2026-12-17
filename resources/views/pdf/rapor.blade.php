@@ -123,7 +123,7 @@
                 <thead><tr><th style="width: 4%">No</th><th style="width: 13%">Tanggal Perbaikan</th><th style="width: 22%">Nama Mapel</th><th style="width: 9%">Nilai Awal</th><th style="width: 10%">Nilai Perbaikan</th><th style="width: 12%">TTD</th><th>Keterangan</th></tr></thead>
                 <tbody>
                     @forelse ($rapor['perbaikan'] as $i => $r)
-                        <tr style="height: 18px;"><td class="n">{{ $i + 1 }}</td><td></td><td>{{ $r['mapel'] }}</td><td class="n">{{ $f($r['nilai_awal']) }}</td><td></td><td></td><td>{{ ucfirst($r['komponen']) }}@if ($r['nilai_awal'] === null) (belum mengikuti)@endif</td></tr>
+                        <tr style="height: 18px;"><td class="n">{{ $i + 1 }}</td><td></td><td>{{ $r['mapel'] }}</td><td class="n">{{ $f($r['nilai_awal']) }}</td><td class="n">{{ $r['nilai_perbaikan'] === null ? '' : $f($r['nilai_perbaikan']) }}</td><td></td><td>@if ($r['jenis'] === 'remedial')Remedial (nilai akhir di bawah KKM)@else Rekomendasi: {{ $r['komponen'] }}@if ($r['nilai_awal'] === null) (belum mengikuti)@else (di bawah KKM)@endif @endif</td></tr>
                     @empty
                         <tr><td colspan="7" class="n">Tidak ada nilai yang perlu diperbaiki.</td></tr>
                     @endforelse

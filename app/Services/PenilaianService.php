@@ -102,9 +102,13 @@ class PenilaianService
         // Nilai akhir sama persis dengan rapor (NH, pengetahuan PG+esai, keterampilan, bobot Nilai Rapor).
         $raporService = app(RaporService::class);
         $nilaiPerPengajaran = [];
+        $remedialPer = [];
         foreach ($pengajarans as $pengajaran) {
             foreach ($raporService->barisPengajaran($pengajaran, $siswaIds) as $id => $b) {
                 $nilaiPerPengajaran[$pengajaran->id][$id] = $b['nilai_akhir'];
+                if ($b['wajib_remedial']) {
+                    $remedialPer[$id][$pengajaran->id] = true;   // nilai awal di bawah KKM
+                }
             }
         }
 
@@ -118,6 +122,7 @@ class PenilaianService
             $baris[$siswa->id] = [
                 'siswa' => $siswa,
                 'nilai' => $nilai,
+                'remedial' => $remedialPer[$siswa->id] ?? [],
                 'jumlah' => round(array_sum($terisi), 2),
                 'rata_rata' => $terisi ? round(array_sum($terisi) / count($terisi), 2) : null,
                 'ranking' => null,

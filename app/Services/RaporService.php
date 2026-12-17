@@ -20,7 +20,11 @@ use Illuminate\Support\Str;
  *                    Tanpa nilai PG = belum mengikuti; esai yang belum dinilai sementara diabaikan.
  * - Keterampilan   = diisi guru.
  * - Nilai akhir    = jumlah (kolom x bobot) / jumlah bobot kolom yang sudah ada nilainya.
- * - Keterangan     = Remedial bila ada kolom berbobot yang belum diikuti atau di bawah KKM.
+ * - Remedial       = wajib hanya bila nilai akhir di bawah KKM. Nilai remedial dari guru dipakai di rapor
+ *                    paling tinggi sebesar KKM (nilai_akhir = max(nilai awal, min(remedial, KKM))).
+ *                    Keterangan "di bawah KKM" tetap tercetak untuk siswa yang sudah remedial.
+ * - Rekomendasi    = bila nilai akhir tuntas tetapi ada kolom berbobot yang di bawah KKM atau belum diikuti:
+ *                    hanya saran perbaikan, tidak membuat siswa wajib remedial.
  */
 class RaporService
 {
@@ -124,7 +128,10 @@ class RaporService
                     $bawah[] = $label;
                 }
             }
-            $akhir = $totalBobot > 0 ? round($total / $totalBobot, 2) : null;
+            $awal = $totalBobot > 0 ? round($total / $totalBobot, 2) : null;
+            $wajib = $awal !== null && $awal < $kkm;
+            $nilaiRemedial = $wajib ? $m?->remedial : null;
+            $akhir = $nilaiRemedial === null ? $awal : max($awal, min($nilaiRemedial, (float) $kkm));
 
             // Esai yang belum dinilai guru padahal PG sudah ada.
             $esaiKosong = [];
@@ -145,36 +152,64 @@ class RaporService
                 'pg' => ['uts' => $p['uts_pg'] ?? null, 'uas' => $p['uas_pg'] ?? null],
                 'nh_cbt' => $p['nh'] ?? null,
                 'kolom' => $kolom,
+                'nilai_awal' => $awal,
+                'nilai_remedial' => $nilaiRemedial,
                 'nilai_akhir' => $akhir,
                 'predikat' => PenilaianService::predikat($akhir, $kkm),
                 'belum' => $belum,
                 'bawah_kkm' => $bawah,
                 'esai_kosong' => $esaiKosong,
-                'remedial' => (bool) ($belum || $bawah),
-                'keterangan' => self::keterangan($belum, $bawah, $akhir),
+                // Wajib remedial: nilai akhir di bawah KKM.
+                'wajib_remedial' => $wajib,
+                // Masih perlu remedial: wajib dan belum tuntas setelah remedial.
+                'remedial' => $wajib && $akhir < $kkm,
+                // Hanya saran: nilai akhir tuntas tetapi ada kolom di bawah KKM / belum diikuti.
+                'rekomendasi' => ! $wajib && $awal !== null && (bool) ($belum || $bawah),
+                'keterangan' => self::keterangan($belum, $bawah, $awal, $kkm, $nilaiRemedial),
             ];
         }
 
         return $hasil;
     }
 
-    public static function keterangan(array $belum, array $bawah, ?float $akhir): string
+    public static function keterangan(array $belum, array $bawah, ?float $awal, int $kkm = 75, ?float $remedial = null): string
     {
-        if ($akhir === null && ! $bawah) {
-            return 'Belum ada nilai';
+        $f = fn (float $n) => rtrim(rtrim(number_format($n, 2, ',', ''), '0'), ',');
+        if ($awal === null) {
+            return $belum ? 'Belum ada nilai (belum mengikuti '.implode(', ', $belum).')' : 'Belum ada nilai';
         }
+
+        $rincian = [];
+        if ($bawah) {
+            $rincian[] = 'di bawah KKM: '.implode(', ', $bawah);
+        }
+        if ($belum) {
+            $rincian[] = 'belum mengikuti '.implode(', ', $belum);
+        }
+        $rincian = $rincian ? ' ('.implode('; ', $rincian).')' : '';
+
+        if ($awal < $kkm) {
+            $dasar = 'Nilai akhir '.$f($awal).' di bawah KKM '.$kkm;
+            if ($remedial === null) {
+                return 'Remedial: '.$dasar.$rincian;
+            }
+
+            return ($remedial >= $kkm ? 'Tuntas setelah remedial' : 'Belum tuntas setelah remedial (nilai remedial '.$f($remedial).')')
+                .'. '.$dasar.$rincian;
+        }
+
         if (! $belum && ! $bawah) {
             return 'Tuntas';
         }
-        $isi = [];
-        if ($belum) {
-            $isi[] = 'Belum mengikuti '.implode(', ', $belum);
-        }
+        $saran = [];
         if ($bawah) {
-            $isi[] = 'Di bawah KKM: '.implode(', ', $bawah);
+            $saran[] = 'perbaikan '.implode(', ', $bawah).' (di bawah KKM)';
+        }
+        if ($belum) {
+            $saran[] = 'susulan '.implode(', ', $belum).' (belum mengikuti)';
         }
 
-        return 'Remedial ('.implode('; ', $isi).')';
+        return 'Tuntas. Rekomendasi: '.implode('; ', $saran);
     }
 
     /** Data lengkap rapor satu siswa. */
@@ -219,12 +254,23 @@ class RaporService
 
     private function susun(array $baris, $ekskul): array
     {
-        // Lembar perbaikan: satu baris per kolom yang perlu diperbaiki.
+        // Lembar perbaikan: mapel yang wajib remedial (nilai akhir di bawah KKM), lalu kolom yang
+        // direkomendasikan untuk diperbaiki pada mapel yang sudah tuntas.
         $perbaikan = [];
         foreach ($baris as $b) {
+            if ($b['wajib_remedial']) {
+                $perbaikan[] = ['mapel' => $b['mapel'], 'komponen' => 'nilai akhir', 'jenis' => 'remedial',
+                    'nilai_awal' => $b['nilai_awal'], 'nilai_perbaikan' => $b['nilai_remedial']];
+            }
+        }
+        foreach ($baris as $b) {
+            if (! $b['rekomendasi']) {
+                continue;
+            }
             foreach (Pengajaran::KOLOM_RAPOR as $k => $label) {
                 if (in_array($label, $b['belum'], true) || in_array($label, $b['bawah_kkm'], true)) {
-                    $perbaikan[] = ['mapel' => $b['mapel'], 'komponen' => $label, 'nilai_awal' => $b['kolom'][$k]];
+                    $perbaikan[] = ['mapel' => $b['mapel'], 'komponen' => $label, 'jenis' => 'rekomendasi',
+                        'nilai_awal' => $b['kolom'][$k], 'nilai_perbaikan' => null];
                 }
             }
         }
