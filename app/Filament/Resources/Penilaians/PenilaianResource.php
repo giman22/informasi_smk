@@ -12,6 +12,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 class PenilaianResource extends Resource
@@ -31,6 +32,12 @@ class PenilaianResource extends Resource
     protected static ?int $navigationSort = 3;
 
     protected static ?string $navigationLabel = 'Input Nilai';
+
+    /** Penilaian terkunci tidak bisa dihapus; admin harus membuka kuncinya dulu. */
+    public static function canDelete(Model $record): bool
+    {
+        return static::bolehMengelola() && ! $record->terkunci;
+    }
 
     public static function getEloquentQuery(): Builder
     {

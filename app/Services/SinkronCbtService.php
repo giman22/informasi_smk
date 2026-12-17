@@ -24,6 +24,12 @@ use Illuminate\Support\Str;
  */
 class SinkronCbtService
 {
+    /** Penilaian baru dari CBT langsung dikunci (bawaan: ya). Diatur admin di menu Integrasi CBT. */
+    public static function kunciOtomatis(): bool
+    {
+        return Pengaturan::ambil('cbt_kunci_otomatis', '1') === '1';
+    }
+
     /** Data rujukan untuk pemetaan di Panel Lentera. */
     public function referensi(): array
     {
@@ -47,7 +53,7 @@ class SinkronCbtService
         $jenis = JenisPenilaian::from($data['jenis']);
         $tanggal = $data['tanggal'] ?? now()->toDateString();
         $hasil = [];
-        $total = ['penilaian' => 0, 'nilai' => 0, 'tidak_cocok' => 0];
+        $total = ['penilaian' => 0, 'nilai' => 0, 'tidak_cocok' => 0, 'dipertahankan' => 0];
 
         DB::transaction(function () use ($data, $jenis, $tanggal, &$hasil, &$total) {
             foreach ($data['items'] as $item) {
@@ -115,11 +121,23 @@ class SinkronCbtService
                 $out['pengajaran_baru'][] = $kelas?->nama;
             }
             $ref = Str::limit('cbt:'.$item['ref'].':'.$jenis->value.':'.$kelasId, 120, '');
-            $penilaian = Penilaian::updateOrCreate(['ref' => $ref], [
-                'pengajaran_id' => $pengajaran->id, 'jenis' => $jenis, 'judul' => $item['judul'], 'tanggal' => $tanggal,
-            ]);
+            $penilaian = Penilaian::firstOrNew(['ref' => $ref]);
+            if (! $penilaian->exists) {
+                $penilaian->terkunci = self::kunciOtomatis();
+            }
+            $penilaian->fill(['pengajaran_id' => $pengajaran->id, 'jenis' => $jenis, 'judul' => $item['judul'], 'tanggal' => $tanggal])->save();
+            $ada = $penilaian->nilais()->whereIn('siswa_id', array_keys($nilaiSiswa))->get()->keyBy('siswa_id');
             foreach ($nilaiSiswa as $siswaId => $nilai) {
-                $penilaian->nilais()->updateOrCreate(['siswa_id' => $siswaId], ['nilai' => $nilai]);
+                $baris = $ada->get($siswaId) ?? $penilaian->nilais()->make(['siswa_id' => $siswaId]);
+                // Nilai yang pernah diubah guru dipertahankan (bisa dikembalikan ke nilai CBT); nilai asli CBT selalu diperbarui.
+                $pertahankan = $baris->exists && $baris->diubahDariCbt();
+                $baris->nilai_cbt = $nilai;
+                if ($pertahankan) {
+                    $total['dipertahankan']++;
+                } else {
+                    $baris->nilai = $nilai;
+                }
+                $baris->save();
             }
             $out['kelas'][] = ['kelas' => $kelas?->nama, 'siswa' => count($nilaiSiswa)];
             $total['penilaian']++;

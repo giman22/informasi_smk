@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Models\Pengaturan;
+use App\Services\SinkronCbtService;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -57,6 +58,20 @@ class IntegrasiCbt extends Page
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('kunciOtomatis')
+                ->label(fn () => SinkronCbtService::kunciOtomatis() ? 'Kunci otomatis: aktif' : 'Kunci otomatis: mati')
+                ->icon(fn () => SinkronCbtService::kunciOtomatis() ? Heroicon::OutlinedLockClosed : Heroicon::OutlinedLockOpen)
+                ->color('gray')
+                ->requiresConfirmation()
+                ->modalHeading('Kunci otomatis nilai CBT')
+                ->modalDescription(fn () => SinkronCbtService::kunciOtomatis()
+                    ? 'Matikan? Penilaian baru dari CBT langsung bisa diedit guru. Penilaian yang sudah ada tidak berubah.'
+                    : 'Aktifkan? Penilaian baru dari CBT langsung dikunci sehingga guru tidak bisa mengubahnya. Penilaian yang sudah ada tidak berubah.')
+                ->action(function () {
+                    $aktif = ! SinkronCbtService::kunciOtomatis();
+                    Pengaturan::simpan('cbt_kunci_otomatis', $aktif ? '1' : '0');
+                    Notification::make()->title($aktif ? 'Kunci otomatis diaktifkan' : 'Kunci otomatis dimatikan')->success()->send();
+                }),
             Action::make('buatToken')
                 ->label(fn () => $this->adaToken() ? 'Buat token baru' : 'Buat token')
                 ->icon(Heroicon::OutlinedKey)
