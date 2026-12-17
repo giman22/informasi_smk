@@ -132,7 +132,12 @@ class RaporBaruTest extends TestCase
         $this->assertSame(60, $this->pengajaran->fresh()->persen_pg);
         $this->assertEquals(75.5, NilaiRapor::where('siswa_id', $ani->id)->value('uas_esai'));
 
-        Livewire::test(NilaiRaporPage::class)->set('bobot.nh', 50)->call('simpan')->assertHasErrors('bobot.nh');
+        Livewire::test(NilaiRaporPage::class)
+            ->assertSee('Komposisi soal UTS/UAS: PG + Esai = 100%')
+            ->assertSee('Bobot nilai akhir')
+            ->set('bobot.nh', 50)
+            ->assertSee('lebih 20')   // 50 + 15 + 10 + 30 + 15 = 120%, terlihat langsung di layar
+            ->call('simpan')->assertHasErrors('bobot.nh');
     }
 
     public function test_nilai_harian_manual_dan_kkm_dari_guru(): void
