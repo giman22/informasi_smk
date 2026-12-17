@@ -1,9 +1,9 @@
-<table class="smk-table">
+<table class="smk-table smk-kunci">
     <thead>
         <tr>
             <th>No</th>
             <th>NIS</th>
-            <th>Nama</th>
+            <th class="kunci">Nama</th>
             @foreach ($leger['pengajarans'] as $pengajaran)
                 <th title="{{ $pengajaran->mapel->nama }}">{{ $pengajaran->mapel->kode }}</th>
             @endforeach
@@ -17,7 +17,7 @@
             <tr>
                 <td class="num">{{ $i + 1 }}</td>
                 <td>{{ $baris['siswa']->nis }}</td>
-                <td>{{ $baris['siswa']->nama }}</td>
+                <td class="kunci">{{ $baris['siswa']->nama }}</td>
                 @foreach ($leger['pengajarans'] as $pengajaran)
                     @php $n = $baris['nilai'][$pengajaran->id]; @endphp
                     @php $r = isset($baris['remedial'][$pengajaran->id]); @endphp

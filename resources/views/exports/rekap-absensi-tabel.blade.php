@@ -1,9 +1,9 @@
-<table class="smk-table">
+<table class="smk-table smk-kunci">
     <thead>
         <tr>
             <th>No</th>
             <th>NIS</th>
-            <th>Nama</th>
+            <th class="kunci">Nama</th>
             <th>Hadir</th>
             <th>Sakit</th>
             <th>Izin</th>
@@ -17,7 +17,7 @@
             <tr>
                 <td class="num">{{ $i + 1 }}</td>
                 <td>{{ $baris['siswa']->nis }}</td>
-                <td>{{ $baris['siswa']->nama }}</td>
+                <td class="kunci">{{ $baris['siswa']->nama }}</td>
                 <td class="num">{{ $baris['H'] }}</td>
                 <td class="num">{{ $baris['S'] }}</td>
                 <td class="num">{{ $baris['I'] }}</td>

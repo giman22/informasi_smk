@@ -67,10 +67,10 @@
                     <p class="smk-muted">Belum ada siswa di kelas ini.</p>
                 @else
                     <div class="smk-wrap">
-                        <table class="smk-table">
+                        <table class="smk-table smk-kunci">
                             <thead>
                                 <tr>
-                                    <th rowspan="2">No</th><th rowspan="2">Nama</th><th colspan="2">Nilai Harian</th>
+                                    <th rowspan="2">No</th><th rowspan="2" class="kunci">Nama</th><th colspan="2">Nilai Harian</th>
                                     <th colspan="4">UTS</th><th colspan="4">UAS</th>
                                     <th rowspan="2">Nilai Akhir</th><th rowspan="2">Remedial</th><th rowspan="2">Nilai Rapor</th><th rowspan="2">Keterangan</th>
                                 </tr>
@@ -86,7 +86,7 @@
                                     @php($f = fn ($v) => $v === null ? '-' : rtrim(rtrim(number_format($v, 2, ',', ''), '0'), ','))
                                     <tr wire:key="s{{ $s->id }}">
                                         <td class="num">{{ $i + 1 }}</td>
-                                        <td style="min-width:10rem">{{ $s->nama }}</td>
+                                        <td class="kunci">{{ $s->nama }}</td>
                                         <td class="num nr-auto">{{ $f($b['nh_cbt']) }}</td>
                                         <td class="num"><input class="nr-in" inputmode="decimal" wire:model="isi.{{ $s->id }}.nh"></td>
                                         <td class="num nr-auto">{{ $f($b['pg']['uts']) }}</td>
