@@ -12,9 +12,7 @@
         <x-slot name="afterHeader">
             <div style="display:flex;gap:.5rem;flex-wrap:wrap">
                 <x-filament::button size="sm" color="gray" tag="a" :href="\App\Filament\Resources\Penilaians\PenilaianResource::getUrl()" icon="heroicon-o-clipboard-document-list">Daftar Penilaian</x-filament::button>
-                @if (class_exists(\App\Filament\Resources\Pertemuans\PertemuanResource::class))
-                    <x-filament::button size="sm" color="gray" tag="a" :href="\App\Filament\Resources\Pertemuans\PertemuanResource::getUrl()" icon="heroicon-o-calendar">Absensi{{ $pertemuanHariIni ? ' ('.$pertemuanHariIni.' hari ini)' : '' }}</x-filament::button>
-                @endif
+                <x-filament::button size="sm" tag="a" :href="\App\Filament\Pages\AbsensiHarian::getUrl()" icon="heroicon-o-calendar-days">Absensi hari ini ({{ $pertemuanHariIni }}/{{ count($baris) }})</x-filament::button>
             </div>
         </x-slot>
 
