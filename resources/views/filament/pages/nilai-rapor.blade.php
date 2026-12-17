@@ -36,7 +36,7 @@
 
             <x-filament::section>
                 <x-slot name="heading">Nilai siswa</x-slot>
-                <x-slot name="description">Kolom PG terisi otomatis dari CBT Moodle. Nilai Harian: isi sendiri (0–100) bila ulangan harian tidak lewat CBT; kalau diisi, menggantikan rata-rata UH dari CBT. Isi esai dan keterampilan 0–100, kosongkan bila belum ada. Pengetahuan, nilai akhir, dan keterangan dihitung setelah disimpan.</x-slot>
+                <x-slot name="description">Kolom PG terisi otomatis dari CBT Moodle. Nilai Harian: isi sendiri (0–100) bila ulangan harian tidak lewat CBT; kalau diisi, menggantikan rata-rata UH dari CBT. Isi esai dan keterampilan 0–100, kosongkan bila belum ada. Pengetahuan, nilai akhir, dan keterangan dihitung setelah disimpan. Remedial: kolom terbuka bila nilai akhir di bawah KKM; nilai remedial yang tercetak di rapor paling tinggi sebesar KKM, dan keterangan "di bawah KKM" tetap ditampilkan. Bila nilai akhir sudah tuntas tetapi ada kolom di bawah KKM, keterangan hanya berisi rekomendasi perbaikan.</x-slot>
                 @if ($siswa->isEmpty())
                     <p class="smk-muted">Belum ada siswa di kelas ini.</p>
                 @else
@@ -46,7 +46,7 @@
                                 <tr>
                                     <th rowspan="2">No</th><th rowspan="2">Nama</th><th colspan="2">Nilai Harian</th>
                                     <th colspan="4">UTS</th><th colspan="4">UAS</th>
-                                    <th rowspan="2">Nilai Akhir</th><th rowspan="2">Keterangan</th>
+                                    <th rowspan="2">Nilai Akhir</th><th rowspan="2">Remedial</th><th rowspan="2">Nilai Rapor</th><th rowspan="2">Keterangan</th>
                                 </tr>
                                 <tr>
                                     <th>UH (CBT)</th><th>Manual</th>
@@ -71,6 +71,14 @@
                                         <td class="num"><input class="nr-in" inputmode="decimal" wire:model="isi.{{ $s->id }}.uas_esai"></td>
                                         <td class="num @if ($b['kolom']['uas_p'] !== null && $b['kolom']['uas_p'] < $b['kkm']) bawah-kkm @endif">{{ $f($b['kolom']['uas_p']) }}</td>
                                         <td class="num"><input class="nr-in" inputmode="decimal" wire:model="isi.{{ $s->id }}.uas_keterampilan"></td>
+                                        <td class="num @if ($b['wajib_remedial']) bawah-kkm @endif">{{ $f($b['nilai_awal']) }}</td>
+                                        <td class="num">
+                                            @if ($b['wajib_remedial'] || ($isi[$s->id]['remedial'] ?? '') !== '')
+                                                <input class="nr-in" inputmode="decimal" wire:model="isi.{{ $s->id }}.remedial" title="Nilai remedial (0–100); di rapor paling tinggi sebesar KKM">
+                                            @else
+                                                <span class="nr-auto">-</span>
+                                            @endif
+                                        </td>
                                         <td class="num @if ($b['nilai_akhir'] !== null && $b['nilai_akhir'] < $b['kkm']) bawah-kkm @endif"><strong>{{ $f($b['nilai_akhir']) }}</strong></td>
                                         <td style="font-size:.8rem;min-width:14rem">{{ $b['keterangan'] }}@if ($b['esai_kosong'])<br><span style="color:rgb(217 119 6)">Esai {{ implode(' & ', $b['esai_kosong']) }} belum dinilai</span>@endif</td>
                                     </tr>

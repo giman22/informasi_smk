@@ -57,14 +57,64 @@ class RaporBaruTest extends TestCase
         $b = app(RaporService::class)->barisPengajaran($this->pengajaran->fresh('mapel'), [$ani->id])[$ani->id];
 
         $this->assertEquals(63.0, $b['kolom']['uts_p']);   // 60*0.7 + 70*0.3
-        $this->assertTrue($b['remedial']);
-        $this->assertStringContainsString('Belum mengikuti UAS pengetahuan, UAS keterampilan', $b['keterangan']);
-        $this->assertStringContainsString('Di bawah KKM: UTS pengetahuan', $b['keterangan']);
-        // (80*30 + 63*15 + 85*10) / 55
+        // (80*30 + 63*15 + 85*10) / 55 = 76,27: nilai akhir tuntas, jadi tidak wajib remedial.
         $this->assertEquals(round((80 * 30 + 63 * 15 + 85 * 10) / 55, 2), $b['nilai_akhir']);
+        $this->assertFalse($b['wajib_remedial']);
+        $this->assertFalse($b['remedial']);
+        $this->assertTrue($b['rekomendasi']);
+        $this->assertStringStartsWith('Tuntas. Rekomendasi:', $b['keterangan']);
+        $this->assertStringContainsString('perbaikan UTS pengetahuan (di bawah KKM)', $b['keterangan']);
+        $this->assertStringContainsString('susulan UAS pengetahuan, UAS keterampilan', $b['keterangan']);
 
         $rapor = app(RaporService::class)->rapor($ani->fresh('kelas'));
         $this->assertCount(3, $rapor['perbaikan']);
+        $this->assertSame(['rekomendasi'], array_values(array_unique(array_column($rapor['perbaikan'], 'jenis'))));
+    }
+
+    public function test_remedial_bila_nilai_akhir_di_bawah_kkm(): void
+    {
+        $ani = $this->buatSiswa('Ani');
+        $budi = $this->buatSiswa('Budi');
+        $citra = $this->buatSiswa('Citra');
+        $this->pengajaran->update(['persen_pg' => 0, 'bobot_nh' => 50, 'bobot_uts_p' => 0, 'bobot_uts_k' => 0, 'bobot_uas_p' => 50, 'bobot_uas_k' => 0]);
+        foreach ([$ani->id => 60, $budi->id => 70, $citra->id => 80] as $id => $n) {
+            NilaiRapor::create(['pengajaran_id' => $this->pengajaran->id, 'siswa_id' => $id, 'nh' => $n, 'uas_esai' => $n]);
+        }
+
+        $svc = app(RaporService::class);
+        $baris = fn () => $svc->barisPengajaran($this->pengajaran->fresh('mapel'), [$ani->id, $budi->id, $citra->id]);
+        $b = $baris();
+        $this->assertTrue($b[$ani->id]['wajib_remedial']);
+        $this->assertTrue($b[$ani->id]['remedial']);
+        $this->assertSame('Remedial: Nilai akhir 60 di bawah KKM 75 (di bawah KKM: ulangan harian, UAS pengetahuan)', $b[$ani->id]['keterangan']);
+        $this->assertSame('Tuntas', $b[$citra->id]['keterangan']);
+        $this->assertFalse($b[$citra->id]['wajib_remedial']);
+
+        // Guru mengisi nilai remedial lewat halaman Nilai Rapor.
+        $this->actingAs($this->guruUser);
+        Livewire::test(NilaiRaporPage::class)
+            ->set("isi.{$ani->id}.remedial", '90')
+            ->set("isi.{$budi->id}.remedial", '72')
+            ->call('simpan')->assertHasNoErrors();
+
+        $b = $baris();
+        // Nilai remedial di rapor paling tinggi sebesar KKM; keterangan di bawah KKM tetap ada.
+        $this->assertEquals(75.0, $b[$ani->id]['nilai_akhir']);
+        $this->assertEquals(60.0, $b[$ani->id]['nilai_awal']);
+        $this->assertFalse($b[$ani->id]['remedial']);
+        $this->assertTrue($b[$ani->id]['wajib_remedial']);
+        $this->assertStringStartsWith('Tuntas setelah remedial. Nilai akhir 60 di bawah KKM 75', $b[$ani->id]['keterangan']);
+        $this->assertEquals(72.0, $b[$budi->id]['nilai_akhir']);
+        $this->assertTrue($b[$budi->id]['remedial']);
+        $this->assertStringStartsWith('Belum tuntas setelah remedial (nilai remedial 72). Nilai akhir 70 di bawah KKM 75', $b[$budi->id]['keterangan']);
+
+        $rapor = $svc->rapor($ani->fresh('kelas'));
+        $this->assertSame([['mapel' => 'Matematika', 'komponen' => 'nilai akhir', 'jenis' => 'remedial', 'nilai_awal' => 60.0, 'nilai_perbaikan' => 90.0]], $rapor['perbaikan']);
+        $leger = app(PenilaianService::class)->leger($this->kelas)['baris'];
+        $legerAni = collect($leger)->firstWhere('siswa.id', $ani->id);
+        $this->assertEquals(75.0, $legerAni['nilai'][$this->pengajaran->id]);
+        $this->assertArrayHasKey($this->pengajaran->id, $legerAni['remedial']);
+        $this->get(route('rapor.pdf', $ani))->assertOk();
     }
 
     public function test_guru_mengisi_nilai_rapor_dan_bobot(): void

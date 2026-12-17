@@ -20,7 +20,8 @@
                 <td>{{ $baris['siswa']->nama }}</td>
                 @foreach ($leger['pengajarans'] as $pengajaran)
                     @php $n = $baris['nilai'][$pengajaran->id]; @endphp
-                    <td class="num @if ($n !== null && $n < $pengajaran->kkmBerlaku()) bawah-kkm @endif">{{ $n ?? '-' }}</td>
+                    @php $r = isset($baris['remedial'][$pengajaran->id]); @endphp
+                    <td class="num @if ($n !== null && $n < $pengajaran->kkmBerlaku()) bawah-kkm @endif @if ($r) remedial @endif" @if ($r) title="Nilai awal di bawah KKM (remedial)" @endif>{{ $n ?? '-' }}</td>
                 @endforeach
                 <td class="num">{{ $baris['jumlah'] }}</td>
                 <td class="num">{{ $baris['rata_rata'] ?? '-' }}</td>

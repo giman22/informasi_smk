@@ -11,7 +11,7 @@
     <x-filament::section>
         <x-slot name="heading">Leger {{ $kelas?->nama ?? '' }}</x-slot>
         <x-slot name="description">
-            Nilai per mapel = Nilai Akhir di rapor (bobot diatur guru di menu Nilai Rapor). Nilai merah berada di bawah KKM.
+            Nilai per mapel = Nilai Akhir di rapor (bobot diatur guru di menu Nilai Rapor). Nilai merah berada di bawah KKM. Nilai miring bergaris bawah = nilai awal di bawah KKM dan sudah/perlu remedial.
         </x-slot>
 
         @if (! $leger || empty($leger['baris']))
