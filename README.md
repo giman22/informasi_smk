@@ -138,3 +138,13 @@ API (Bearer token): `GET /api/cbt/ping`, `GET /api/cbt/referensi`, `POST /api/cb
 - **Laporan → Ekstrakurikuler** (wali kelas/admin): ekskul, predikat, keterangan.
 - **Pengaturan → Identitas Sekolah**: isi kop rapor (yayasan, akreditasi, program keahlian, alamat, kepala sekolah).
 - Cetak: tombol *Rapor* di daftar Siswa, atau *Cetak rapor kelas* di Leger Nilai (satu PDF satu kelas).
+
+## Deploy otomatis (Hostinger)
+
+Hostinger menarik kode dari `main` secara otomatis (Git → Deploy otomatis). Langkah sesudahnya (migrasi & cache) dijalankan oleh cron tiap menit:
+
+```
+* * * * *  bash /home/u511186487/domains/sis.smkpag.sch.id/public_html/deploy/pasca-deploy.sh
+```
+
+Skrip hanya bekerja bila commit berubah, lalu menjalankan `optimize:clear`, `migrate --force`, `optimize`, `filament:optimize` (dan `composer install` bila `composer.lock` berubah). Log: `storage/logs/pasca-deploy.log`.
