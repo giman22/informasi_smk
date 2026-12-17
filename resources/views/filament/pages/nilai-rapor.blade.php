@@ -6,6 +6,12 @@
         .nr-bobot label { display: block; font-size: .8rem; opacity: .75; margin-bottom: .2rem; }
         .nr-auto { opacity: .8; }
         .nr-err { color: rgb(220 38 38); font-size: .85rem; margin-top: .5rem; }
+        .nr-grup { padding: .75rem 0; border-top: 1px solid rgb(128 128 128 / .2); }
+        .nr-grup:first-child { border-top: 0; padding-top: 0; }
+        .nr-judul { font-weight: 600; font-size: .9rem; margin-bottom: .5rem; }
+        .nr-bantu { font-size: .8rem; opacity: .75; margin-top: .5rem; }
+        .nr-ok { color: rgb(22 163 74); font-weight: 600; }
+        .nr-salah { color: rgb(220 38 38); font-weight: 600; }
     </style>
 
     {{ $this->form }}
@@ -18,16 +24,36 @@
         <form wire:submit="simpan" style="display:flex;flex-direction:column;gap:1.5rem">
             <x-filament::section>
                 <x-slot name="heading">Pengaturan nilai — {{ $p->mapel->nama }} {{ $p->kelas->nama }}</x-slot>
-                <x-slot name="description">Pengetahuan UTS/UAS = PG dari CBT (0–100) × persen PG + esai (0–100) × sisa persen. Bobot kolom dipakai menghitung nilai akhir (total 100%).</x-slot>
-                <div class="nr-bobot">
-                    <div><label>KKM {{ $p->mapel->nama }} {{ $p->kelas->nama }}</label><input class="nr-in" type="number" min="1" max="100" wire:model="bobot.kkm"></div>
-                    <div style="width:1px;align-self:stretch;background:rgb(128 128 128 / .25)"></div>
-                    <div><label>Persen PG dalam pengetahuan</label><input class="nr-in" type="number" min="0" max="100" wire:model.live.debounce.400ms="bobot.persen_pg"> %</div>
-                    <div><label>Esai</label><span>{{ 100 - (int) ($bobot['persen_pg'] ?? 0) }} %</span></div>
-                    <div style="width:1px;align-self:stretch;background:rgb(128 128 128 / .25)"></div>
-                    @foreach (\App\Models\Pengajaran::KOLOM_RAPOR as $k => $label)
-                        <div><label>Bobot {{ $label }}</label><input class="nr-in" type="number" min="0" max="100" wire:model="bobot.{{ $k }}"> %</div>
-                    @endforeach
+                <x-slot name="description">Ada dua pengaturan persen yang terpisah, masing-masing jumlahnya harus 100%.</x-slot>
+                <div class="nr-grup">
+                    <div class="nr-judul">KKM</div>
+                    <div class="nr-bobot">
+                        <div><label>KKM {{ $p->mapel->nama }} {{ $p->kelas->nama }}</label><input class="nr-in" type="number" min="1" max="100" wire:model="bobot.kkm"></div>
+                    </div>
+                    <p class="nr-bantu">Nilai akhir di bawah KKM = wajib remedial. Kolom yang di bawah KKM pada siswa yang sudah tuntas hanya jadi rekomendasi.</p>
+                </div>
+
+                @php($pg = (int) ($bobot['persen_pg'] ?? 0))
+                <div class="nr-grup">
+                    <div class="nr-judul">① Komposisi soal UTS/UAS: PG + Esai = 100%</div>
+                    <div class="nr-bobot">
+                        <div><label>PG (CBT)</label><input class="nr-in" type="number" min="0" max="100" wire:model.live.debounce.400ms="bobot.persen_pg"> %</div>
+                        <div><label>+ Esai (otomatis)</label><span>{{ 100 - $pg }} %</span></div>
+                        <div><label>= Total</label><span class="nr-ok">100 %</span></div>
+                    </div>
+                    <p class="nr-bantu">Dipakai untuk menghitung nilai <strong>pengetahuan</strong> UTS dan UAS. Contoh PG {{ $pg }}%: PG 80 dan esai 90 menghasilkan pengetahuan {{ rtrim(rtrim(number_format((80 * $pg + 90 * (100 - $pg)) / 100, 2, ',', ''), '0'), ',') }}. Isi 100 bila soal hanya PG, 0 bila hanya esai.</p>
+                </div>
+
+                @php($totalBobot = collect(array_keys(\App\Models\Pengajaran::KOLOM_RAPOR))->sum(fn ($k) => (int) ($bobot[$k] ?? 0)))
+                <div class="nr-grup">
+                    <div class="nr-judul">② Bobot nilai akhir: UH + UTS (pengetahuan, keterampilan) + UAS (pengetahuan, keterampilan) = 100%</div>
+                    <div class="nr-bobot">
+                        @foreach (\App\Models\Pengajaran::KOLOM_RAPOR as $k => $label)
+                            <div><label>@if (! $loop->first)+ @endif{{ ucfirst($label) }}</label><input class="nr-in" type="number" min="0" max="100" wire:model.live.debounce.400ms="bobot.{{ $k }}"> %</div>
+                        @endforeach
+                        <div><label>= Total</label><span class="{{ $totalBobot === 100 ? 'nr-ok' : 'nr-salah' }}">{{ $totalBobot }} %</span></div>
+                    </div>
+                    <p class="nr-bantu">Nilai akhir = jumlah (nilai kolom × bobot) ÷ 100. Pengetahuan di sini sudah gabungan PG + esai dari pengaturan ①. Isi 0 untuk kolom yang tidak dipakai.@if ($totalBobot !== 100) <span class="nr-salah">Jumlah masih {{ $totalBobot }}%, {{ $totalBobot < 100 ? 'kurang '.(100 - $totalBobot) : 'lebih '.($totalBobot - 100) }}%.</span>@endif</p>
                 </div>
                 @error('bobot.nh')<div class="nr-err">{{ $message }}</div>@enderror
                 @error('bobot.persen_pg')<div class="nr-err">{{ $message }}</div>@enderror

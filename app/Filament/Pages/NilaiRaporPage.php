@@ -130,7 +130,7 @@ class NilaiRaporPage extends Page
 
         $total = (int) $this->bobot['nh'] + (int) $this->bobot['uts_p'] + (int) $this->bobot['uts_k'] + (int) $this->bobot['uas_p'] + (int) $this->bobot['uas_k'];
         if ($total !== 100) {
-            $this->addError('bobot.nh', "Jumlah bobot kolom harus 100% (sekarang {$total}%).");
+            $this->addError('bobot.nh', "Bobot nilai akhir (②) harus berjumlah 100% (sekarang {$total}%).");
 
             return;
         }
