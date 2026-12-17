@@ -30,7 +30,7 @@ class PertemuanResource extends Resource
 
     protected static ?int $navigationSort = 2;
 
-    protected static ?string $navigationLabel = 'Input Absensi';
+    protected static ?string $navigationLabel = 'Riwayat Absensi';
 
     public static function getEloquentQuery(): Builder
     {
