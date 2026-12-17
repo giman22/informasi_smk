@@ -3,6 +3,8 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Auth\Login;
+use App\Filament\Widgets\DasborGuru;
+use App\Filament\Widgets\DasborWaliKelas;
 use App\Filament\Widgets\RingkasanSekolah;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -55,6 +57,8 @@ class AdminPanelProvider extends PanelProvider
             ->widgets([
                 AccountWidget::class,
                 RingkasanSekolah::class,
+                DasborGuru::class,
+                DasborWaliKelas::class,
             ])
             ->middleware([
                 DisableBladeIconComponents::class,
